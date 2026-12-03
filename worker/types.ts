@@ -31,3 +31,32 @@ export type CompanionRow = {
   date_added: string;
   date_updated: string;
 };
+
+export type HistoryAction =
+  | 'created'
+  | 'updated'
+  | 'rsvp_submitted'
+  | 'rsvp_updated'
+  | 'rsvp_cleared'
+  | 'deleted';
+
+export type HistoryActorType = 'admin' | 'guest';
+
+export type HistoryChange = {
+  field: string;
+  label: string;
+  oldValue: string | null;
+  newValue: string | null;
+};
+
+export type GuestUpdateHistoryRow = {
+  id: number;
+  guest_id: number | null;
+  guest_name: string;
+  action: HistoryAction;
+  actor_type: HistoryActorType;
+  actor_name: string;
+  changes_json: string;
+  summary: string;
+  date_added: string;
+};

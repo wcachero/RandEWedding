@@ -1,282 +1,995 @@
 <div class="admin">
-  <header class="admin__top">
-    <div>
+  <header class="admin__header">
+    <div class="admin__brand">
       <p class="admin__kicker">Edward &amp; Rowie</p>
-      <h1 class="admin__title">Wedding Admin</h1>
-      <p class="admin__lead">Manage invite names guests can search, then review who has replied.</p>
+      <div class="admin__title-row">
+        <h1 class="admin__title">Wedding Admin</h1>
+        @if (username(); as user) {
+          <span class="admin__user-pill" title="Signed in administrator">
+            <span class="admin__user-dot" aria-hidden="true"></span>
+            {{ user }}
+          </span>
+        }
+      </div>
+      <p class="admin__lead">Track invited guests, companions, RSVP responses, and full update history.</p>
     </div>
-    <div class="admin__top-actions">
-      @if (username(); as user) {
-        <span class="admin__user">Signed in as {{ user }}</span>
-        <button type="button" class="admin__btn" (click)="logout()">Log out</button>
+
+    <div class="admin__header-actions">
+      @if (username()) {
+        <button
+          type="button"
+          class="btn btn--ghost btn--history"
+          (click)="openAllHistory()"
+          title="View complete update history">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
+          </svg>
+          <span>Update History</span>
+          <span class="pill-count">{{ stats().totalUpdates }}</span>
+        </button>
+
+        <button type="button" class="btn btn--primary" (click)="openAddModal()">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add Guest</span>
+        </button>
+
+        <button type="button" class="btn btn--subtle" (click)="logout()">Log out</button>
       }
-      <a class="admin__link" routerLink="/">View invitation</a>
+      <a class="btn btn--outline" routerLink="/">
+        <span>View Invitation</span>
+        <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+        </svg>
+      </a>
     </div>
   </header>
 
   @if (loading()) {
-    <p class="admin__status">Checking session…</p>
+    <div class="admin__loading-card" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Checking administrator session…</span>
+    </div>
   } @else if (!username()) {
-    <form class="admin__login" (submit)="login($event)">
-      <h2>Sign in</h2>
-      <p class="admin__login-note">Use your wedding admin credentials to manage guests and RSVPs.</p>
-      <label>
-        <span>Username</span>
-        <input
-          type="text"
-          name="username"
-          autocomplete="username"
-          placeholder="Username"
-          [ngModel]="loginUser()"
-          (ngModelChange)="loginUser.set($event)"
-          required />
-      </label>
-      <label>
-        <span>Password</span>
-        <input
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          placeholder="Password"
-          [ngModel]="loginPass()"
-          (ngModelChange)="loginPass.set($event)"
-          required />
-      </label>
-      @if (error()) {
-        <p class="admin__error">{{ error() }}</p>
-      }
-      <button type="submit" class="admin__btn admin__btn--primary" [disabled]="busy()">
-        {{ busy() ? 'Signing in…' : 'Log in' }}
-      </button>
-    </form>
+    <section class="login-wrap">
+      <form class="login-card" (submit)="login($event)">
+        <div class="login-card__head">
+          <div class="login-card__emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <rect x="4" y="11" width="16" height="9" rx="2.5" />
+              <path stroke-linecap="round" d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </div>
+          <h2>Admin Sign In</h2>
+          <p>Sign in with your wedding admin credentials to manage the guest list and RSVPs.</p>
+        </div>
+
+        <label class="field">
+          <span class="field__label">Username</span>
+          <input
+            class="field__input"
+            type="text"
+            name="username"
+            autocomplete="username"
+            placeholder="Enter username"
+            [ngModel]="loginUser()"
+            (ngModelChange)="loginUser.set($event)"
+            required />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Password</span>
+          <input
+            class="field__input"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            placeholder="Enter password"
+            [ngModel]="loginPass()"
+            (ngModelChange)="loginPass.set($event)"
+            required />
+        </label>
+
+        @if (error()) {
+          <p class="banner banner--error" role="alert">{{ error() }}</p>
+        }
+
+        <button type="submit" class="btn btn--primary btn--full" [disabled]="busy()">
+          {{ busy() ? 'Signing in…' : 'Sign in to Admin' }}
+        </button>
+      </form>
+    </section>
   } @else {
-    <section class="admin__stats" aria-label="Guest summary">
-      <div class="admin__stat">
-        <span class="admin__stat-value">{{ stats().total }}</span>
-        <span class="admin__stat-label">Guests</span>
+    @if (notice()) {
+      <div class="banner banner--notice" role="status">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>{{ notice() }}</span>
       </div>
-      <div class="admin__stat">
-        <span class="admin__stat-value">{{ stats().awaiting }}</span>
-        <span class="admin__stat-label">Awaiting</span>
+    }
+    @if (error()) {
+      <div class="banner banner--error" role="alert">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path stroke-linecap="round" d="M12 8v4M12 16h.01" />
+        </svg>
+        <span>{{ error() }}</span>
       </div>
-      <div class="admin__stat admin__stat--yes">
-        <span class="admin__stat-value">{{ stats().accepted }}</span>
-        <span class="admin__stat-label">Accepting</span>
+    }
+
+    <!-- KPI Summary Cards (All figures include companions) -->
+    <section class="kpi-grid" aria-label="Guest headcount summary">
+      <button
+        type="button"
+        class="kpi-card kpi-card--total"
+        [class.is-active]="activeView() === 'all'"
+        (click)="setView('all')">
+        <div class="kpi-card__top">
+          <span class="kpi-card__label">Total Guests</span>
+          <span class="kpi-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1" />
+              <circle cx="9" cy="7" r="3.5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M22 19v-1a4 4 0 0 0-3-3.87M16 3.6a3.5 3.5 0 0 1 0 6.8" />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-card__value-row">
+          <span class="kpi-card__value">{{ stats().totalPeople }}</span>
+          <span class="kpi-card__tag">incl. companions</span>
+        </div>
+        <p class="kpi-card__meta">
+          <strong>{{ stats().totalInvites }}</strong> {{ stats().totalInvites === 1 ? 'invite' : 'invites' }}
+          · <strong>{{ stats().totalCompanions }}</strong> {{ stats().totalCompanions === 1 ? 'companion' : 'companions' }}
+        </p>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-card--yes"
+        [class.is-active]="activeView() === 'accepted'"
+        (click)="setView('accepted')">
+        <div class="kpi-card__top">
+          <span class="kpi-card__label">Accepting</span>
+          <span class="kpi-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.3 2.3 4.7-5.3" />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-card__value-row">
+          <span class="kpi-card__value">{{ stats().acceptedPeople }}</span>
+          <span class="kpi-card__pct">{{ stats().acceptedPercent }}%</span>
+        </div>
+        <p class="kpi-card__meta">
+          <strong>{{ stats().acceptedInvites }}</strong> {{ stats().acceptedInvites === 1 ? 'invite' : 'invites' }}
+          · <strong>{{ stats().acceptedCompanions }}</strong> {{ stats().acceptedCompanions === 1 ? 'companion' : 'companions' }}
+        </p>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-card--no"
+        [class.is-active]="activeView() === 'declined'"
+        (click)="setView('declined')">
+        <div class="kpi-card__top">
+          <span class="kpi-card__label">Declining</span>
+          <span class="kpi-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" d="M9.5 9.5l5 5M14.5 9.5l-5 5" />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-card__value-row">
+          <span class="kpi-card__value">{{ stats().declinedPeople }}</span>
+          <span class="kpi-card__pct">{{ stats().declinedPercent }}%</span>
+        </div>
+        <p class="kpi-card__meta">
+          <strong>{{ stats().declinedInvites }}</strong> {{ stats().declinedInvites === 1 ? 'invite' : 'invites' }}
+          · <strong>{{ stats().declinedCompanions }}</strong> {{ stats().declinedCompanions === 1 ? 'companion' : 'companions' }}
+        </p>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-card--wait"
+        [class.is-active]="activeView() === 'awaiting'"
+        (click)="setView('awaiting')">
+        <div class="kpi-card__top">
+          <span class="kpi-card__label">Awaiting</span>
+          <span class="kpi-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5v4.5l3 1.8" />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-card__value-row">
+          <span class="kpi-card__value">{{ stats().awaitingPeople }}</span>
+          <span class="kpi-card__pct">{{ stats().awaitingPercent }}%</span>
+        </div>
+        <p class="kpi-card__meta">
+          <strong>{{ stats().awaitingInvites }}</strong> {{ stats().awaitingInvites === 1 ? 'invite' : 'invites' }}
+          · <strong>{{ stats().awaitingCompanions }}</strong> {{ stats().awaitingCompanions === 1 ? 'companion' : 'companions' }}
+        </p>
+      </button>
+    </section>
+
+    <!-- RSVP Progress Strip -->
+    <section class="progress-card" aria-label="Response progress">
+      <div class="progress-card__head">
+        <span class="progress-card__title">RSVP Completion</span>
+        <span class="progress-card__stats">
+          <strong>{{ stats().responsePercent }}%</strong> responded
+          <span class="progress-card__sep">·</span>
+          {{ stats().respondedPeople }} of {{ stats().totalPeople }} total guests ({{ stats().respondedInvites }}/{{ stats().totalInvites }} invites)
+        </span>
       </div>
-      <div class="admin__stat admin__stat--no">
-        <span class="admin__stat-value">{{ stats().declined }}</span>
-        <span class="admin__stat-label">Declining</span>
+      <div class="progress-bar" role="img" [attr.aria-label]="stats().responsePercent + '% of guests have responded'">
+        <span class="progress-bar__seg progress-bar__seg--yes" [style.width.%]="stats().acceptedPercent"></span>
+        <span class="progress-bar__seg progress-bar__seg--no" [style.width.%]="stats().declinedPercent"></span>
+        <span class="progress-bar__seg progress-bar__seg--wait" [style.width.%]="stats().awaitingPercent"></span>
       </div>
     </section>
 
-    <nav class="admin__tabs" aria-label="Admin sections">
-      <button
-        type="button"
-        class="admin__tab"
-        [class.admin__tab--on]="tab() === 'guests'"
-        (click)="setTab('guests')">
-        Guest list
-        <span class="admin__tab-count">{{ stats().total }}</span>
-      </button>
-      <button
-        type="button"
-        class="admin__tab"
-        [class.admin__tab--on]="tab() === 'respondents'"
-        (click)="setTab('respondents')">
-        Respondents
-        <span class="admin__tab-count">{{ respondents().length }}</span>
-      </button>
-      <button type="button" class="admin__btn" (click)="refresh()" [disabled]="busy()">
-        {{ busy() ? 'Loading…' : 'Refresh' }}
-      </button>
-    </nav>
+    <!-- Main Modern Table Workspace -->
+    <section class="workspace-card">
+      <div class="workspace-card__bar">
+        <nav class="segmented-tabs" aria-label="Filter guest views">
+          <button
+            type="button"
+            class="segmented-tabs__btn"
+            [class.is-active]="activeView() === 'all'"
+            (click)="setView('all')">
+            <span>Guest List</span>
+            <span class="tab-badge">{{ stats().totalPeople }}</span>
+          </button>
+          <button
+            type="button"
+            class="segmented-tabs__btn segmented-tabs__btn--yes"
+            [class.is-active]="activeView() === 'accepted'"
+            (click)="setView('accepted')">
+            <span>Accepting</span>
+            <span class="tab-badge">{{ stats().acceptedPeople }}</span>
+          </button>
+          <button
+            type="button"
+            class="segmented-tabs__btn segmented-tabs__btn--no"
+            [class.is-active]="activeView() === 'declined'"
+            (click)="setView('declined')">
+            <span>Declining</span>
+            <span class="tab-badge">{{ stats().declinedPeople }}</span>
+          </button>
+          <button
+            type="button"
+            class="segmented-tabs__btn segmented-tabs__btn--wait"
+            [class.is-active]="activeView() === 'awaiting'"
+            (click)="setView('awaiting')">
+            <span>Awaiting</span>
+            <span class="tab-badge">{{ stats().awaitingPeople }}</span>
+          </button>
+        </nav>
 
-    @if (notice()) {
-      <p class="admin__notice" role="status">{{ notice() }}</p>
-    }
-    @if (error()) {
-      <p class="admin__error" role="alert">{{ error() }}</p>
-    }
-
-    @if (tab() === 'guests') {
-      <section class="admin__panel">
-        <form class="admin__add" (submit)="addGuest($event)">
-          <h2>Add guest</h2>
-          <p class="admin__hint">
-            Add the exact name guests will type on the invitation RSVP search.
-            Set companions to <strong>0</strong> for guest-only, or <strong>1+</strong> if they may bring plus-ones.
-          </p>
-          <div class="admin__add-row">
-            <label>
-              <span>Full name</span>
-              <input
-                type="text"
-                [ngModel]="newName()"
-                (ngModelChange)="newName.set($event)"
-                name="newName"
-                placeholder="e.g. Juan Dela Cruz"
-                required />
-            </label>
-            <label class="admin__add-companions">
-              <span>Companions allowed</span>
-              <input
-                type="number"
-                min="0"
-                max="20"
-                [ngModel]="newCompanions()"
-                (ngModelChange)="newCompanions.set(+$event || 0)"
-                name="newCompanions" />
-            </label>
-            <button type="submit" class="admin__btn admin__btn--primary" [disabled]="busy() || !newName().trim()">
-              Add guest
-            </button>
-          </div>
-        </form>
-
-        <div class="admin__toolbar">
-          <label class="admin__search">
-            <span class="visually-hidden">Search guests</span>
+        <div class="toolbar-controls">
+          <label class="search-box">
+            <span class="visually-hidden">Search guests, companions, or messages</span>
+            <svg class="search-box__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
             <input
               type="search"
-              placeholder="Search guest name…"
+              name="guestQuery"
+              placeholder="Search name, companion, or message…"
               [ngModel]="guestQuery()"
-              (ngModelChange)="guestQuery.set($event)"
-              name="guestQuery" />
+              (ngModelChange)="guestQuery.set($event)" />
+            @if (guestQuery()) {
+              <button
+                type="button"
+                class="search-box__clear"
+                (click)="guestQuery.set('')"
+                aria-label="Clear search">
+                ×
+              </button>
+            }
           </label>
-          <div class="admin__filters" role="group" aria-label="Filter guests">
-            <button type="button" class="admin__filter" [class.is-on]="guestFilter() === 'all'" (click)="setFilter('all')">
-              All
-            </button>
-            <button type="button" class="admin__filter" [class.is-on]="guestFilter() === 'awaiting'" (click)="setFilter('awaiting')">
-              Awaiting
-            </button>
-            <button type="button" class="admin__filter" [class.is-on]="guestFilter() === 'accepted'" (click)="setFilter('accepted')">
-              Accepting
-            </button>
-            <button type="button" class="admin__filter" [class.is-on]="guestFilter() === 'declined'" (click)="setFilter('declined')">
-              Declining
-            </button>
+
+          <label class="mobile-sort">
+            <span class="visually-hidden">Sort table</span>
+            <select [ngModel]="mobileSortValue()" (ngModelChange)="onMobileSortChange($event)">
+              <option value="name:asc">Sort: Name (A–Z)</option>
+              <option value="name:desc">Sort: Name (Z–A)</option>
+              <option value="partySize:desc">Sort: Total Guests (High–Low)</option>
+              <option value="partySize:asc">Sort: Total Guests (Low–High)</option>
+              <option value="companionCount:desc">Sort: Companions (High–Low)</option>
+              <option value="status:asc">Sort: Status</option>
+              <option value="dateResponded:desc">Sort: Responded (Newest)</option>
+              <option value="dateUpdated:desc">Sort: Updated (Newest)</option>
+              <option value="updateCount:desc">Sort: Most Updates</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            class="btn btn--icon-text"
+            (click)="refresh()"
+            [disabled]="busy()"
+            title="Refresh guest list">
+            <svg
+              class="icon"
+              [class.is-spinning]="busy()"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
+            </svg>
+            <span>{{ busy() ? 'Syncing' : 'Refresh' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="table-shell">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th [attr.aria-sort]="ariaSort('name')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'name'"
+                  (click)="toggleSort('name')">
+                  <span>Guest</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'name' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th class="col-num" [attr.aria-sort]="ariaSort('partySize')">
+                <button
+                  type="button"
+                  class="sort-btn sort-btn--center"
+                  [class.is-sorted]="sortColumn() === 'partySize'"
+                  (click)="toggleSort('partySize')">
+                  <span>Total</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'partySize' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th [attr.aria-sort]="ariaSort('companionCount')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'companionCount'"
+                  (click)="toggleSort('companionCount')">
+                  <span>Companions</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'companionCount' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th [attr.aria-sort]="ariaSort('status')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'status'"
+                  (click)="toggleSort('status')">
+                  <span>Status</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'status' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th [attr.aria-sort]="ariaSort('message')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'message'"
+                  (click)="toggleSort('message')">
+                  <span>Message</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'message' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th [attr.aria-sort]="ariaSort('dateResponded')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'dateResponded'"
+                  (click)="toggleSort('dateResponded')">
+                  <span>Responded</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'dateResponded' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th [attr.aria-sort]="ariaSort('dateUpdated')">
+                <button
+                  type="button"
+                  class="sort-btn"
+                  [class.is-sorted]="sortColumn() === 'dateUpdated'"
+                  (click)="toggleSort('dateUpdated')">
+                  <span>Last Updated</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'dateUpdated' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th class="col-num" [attr.aria-sort]="ariaSort('updateCount')">
+                <button
+                  type="button"
+                  class="sort-btn sort-btn--center"
+                  [class.is-sorted]="sortColumn() === 'updateCount'"
+                  (click)="toggleSort('updateCount')">
+                  <span>Updates</span>
+                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'updateCount' ? sortDirection() : ''" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (g of visibleGuests(); track g.id) {
+              <tr>
+                <td data-label="Guest">
+                  <div class="guest-cell">
+                    <span class="avatar" [class]="statusClass(g)" aria-hidden="true">{{ initials(g.name) }}</span>
+                    <div class="guest-cell__info">
+                      <span class="guest-cell__name">{{ g.name }}</span>
+                      <span class="guest-cell__sub">Added {{ g.dateAdded | date: 'MMM d, y' }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="col-num" data-label="Total Guests">
+                  <div class="party-pill" [title]="'1 primary guest + ' + g.companionCount + ' companion(s)'">
+                    <span class="party-pill__num">{{ partySize(g) }}</span>
+                    @if (g.companionCount > 0) {
+                      <span class="party-pill__break">1+{{ g.companionCount }}</span>
+                    }
+                  </div>
+                </td>
+
+                <td data-label="Companions">
+                  @if (g.companionCount === 0) {
+                    <span class="muted-tag">Guest only</span>
+                  } @else {
+                    <div class="companion-cell">
+                      <span class="companion-allowance">
+                        +{{ g.companionCount }} {{ g.companionCount === 1 ? 'companion' : 'companions' }}
+                      </span>
+                      @if (namedCompanions(g).length) {
+                        <div class="companion-chips">
+                          @for (name of namedCompanions(g); track $index) {
+                            <span class="companion-chip">{{ name }}</span>
+                          }
+                          @if (g.dateResponded && unnamedCompanionCount(g) > 0) {
+                            <span class="companion-chip companion-chip--muted">
+                              +{{ unnamedCompanionCount(g) }} unnamed
+                            </span>
+                          }
+                        </div>
+                      } @else if (g.dateResponded) {
+                        <span class="companion-hint">None named</span>
+                      }
+                    </div>
+                  }
+                </td>
+
+                <td data-label="Status">
+                  <span class="status-pill" [class]="statusClass(g)">
+                    <span class="status-pill__dot" aria-hidden="true"></span>
+                    {{ statusLabel(g) }}
+                  </span>
+                </td>
+
+                <td data-label="Message">
+                  @if (g.message) {
+                    <p class="message-cell" [title]="g.message">{{ g.message }}</p>
+                  } @else {
+                    <span class="muted-dash">—</span>
+                  }
+                </td>
+
+                <td data-label="Responded">
+                  @if (g.dateResponded) {
+                    <div class="date-cell">
+                      <span class="date-cell__day">{{ g.dateResponded | date: 'MMM d, y' }}</span>
+                      <span class="date-cell__time">{{ g.dateResponded | date: 'h:mm a' }}</span>
+                    </div>
+                  } @else {
+                    <span class="muted-dash">Not yet</span>
+                  }
+                </td>
+
+                <td data-label="Last Updated">
+                  <div class="date-cell">
+                    <span class="date-cell__day">{{ g.dateUpdated | date: 'MMM d, y' }}</span>
+                    <span class="date-cell__time">{{ g.dateUpdated | date: 'h:mm a' }}</span>
+                  </div>
+                </td>
+
+                <td class="col-num" data-label="Updates">
+                  <button
+                    type="button"
+                    class="history-pill"
+                    [class.has-updates]="(g.updateCount ?? 0) > 0"
+                    (click)="openGuestHistory(g)"
+                    [title]="'View update history for ' + g.name">
+                    <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5" />
+                      <circle cx="12" cy="12" r="9" />
+                    </svg>
+                    <span>{{ g.updateCount ?? 0 }}</span>
+                  </button>
+                </td>
+
+                <td class="col-actions" data-label="Actions">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="row-btn"
+                      (click)="openEditModal(g)"
+                      [disabled]="busy()"
+                      title="Edit guest details">
+                      <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                      </svg>
+                      <span>Edit</span>
+                    </button>
+
+                    @if (g.dateResponded || g.joyfullyAccept !== null) {
+                      <button
+                        type="button"
+                        class="row-btn row-btn--warn"
+                        (click)="requestClearResponse(g)"
+                        [disabled]="busy()"
+                        title="Clear RSVP back to Awaiting">
+                        Clear
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      class="row-btn row-btn--danger"
+                      (click)="requestDeleteGuest(g)"
+                      [disabled]="busy()"
+                      aria-label="Delete guest"
+                      title="Delete guest">
+                      <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="table-empty">
+                  <div class="empty-state">
+                    @if (guests().length === 0) {
+                      <p class="empty-state__title">Your guest list is empty</p>
+                      <p class="empty-state__sub">Add guests so they can search their name and RSVP on the wedding invitation.</p>
+                      <button type="button" class="btn btn--primary" (click)="openAddModal()">Add your first guest</button>
+                    } @else {
+                      <p class="empty-state__title">No guests match this view</p>
+                      <p class="empty-state__sub">Try clearing your search or switching to another status tab.</p>
+                      @if (guestQuery() || activeView() !== 'all') {
+                        <button
+                          type="button"
+                          class="btn btn--ghost"
+                          (click)="guestQuery.set(''); setView('all')">
+                          Reset filters
+                        </button>
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="workspace-card__foot">
+        <p class="foot-summary">
+          Showing <strong>{{ visibleSummary().invites }}</strong>
+          {{ visibleSummary().invites === 1 ? 'invite' : 'invites' }}
+          <span class="foot-sep">·</span>
+          <strong>{{ visibleSummary().people }}</strong> total
+          {{ visibleSummary().people === 1 ? 'guest' : 'guests' }}
+          ({{ visibleSummary().invites }} primary + {{ visibleSummary().companions }}
+          {{ visibleSummary().companions === 1 ? 'companion' : 'companions' }})
+        </p>
+        <p class="foot-sort">Sorted by {{ sortLabel() }}</p>
+      </footer>
+    </section>
+  }
+</div>
+
+<!-- Add / Edit Guest Modal -->
+@if (guestModalOpen()) {
+  <div class="modal-backdrop" (click)="closeGuestModal()" role="presentation">
+    <div
+      class="modal modal--form"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="guestModalMode() === 'add' ? 'Add guest' : 'Edit guest'"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <p class="modal__kicker">{{ guestModalMode() === 'add' ? 'Invite List' : 'Edit Record' }}</p>
+          <h2 class="modal__title">
+            {{ guestModalMode() === 'add' ? 'Add New Guest' : 'Edit Guest Details' }}
+          </h2>
+        </div>
+        <button type="button" class="modal__close" (click)="closeGuestModal()" aria-label="Close modal">×</button>
+      </header>
+
+      <form class="modal__body" (submit)="submitGuestModal($event)">
+        <label class="field">
+          <span class="field__label">Full Name</span>
+          <input
+            class="field__input"
+            type="text"
+            name="formName"
+            placeholder="e.g. Juan Dela Cruz"
+            [ngModel]="formName()"
+            (ngModelChange)="formName.set($event)"
+            required />
+          <span class="field__hint">Use the exact name guests will type on the RSVP search bar.</span>
+        </label>
+
+        <div class="field-split">
+          <label class="field">
+            <span class="field__label">Companions Allowed</span>
+            <input
+              class="field__input"
+              type="number"
+              name="formCompanionsAllowed"
+              min="0"
+              max="20"
+              [ngModel]="formCompanionsAllowed()"
+              (ngModelChange)="onFormCompanionsAllowedChange($event)" />
+          </label>
+
+          <div class="party-preview">
+            <span class="party-preview__label">Total Party Size</span>
+            <strong class="party-preview__val">
+              {{ formPartySize() }} {{ formPartySize() === 1 ? 'guest' : 'guests' }}
+            </strong>
+            <span class="party-preview__sub">
+              1 primary + {{ formPartySize() - 1 }} {{ formPartySize() - 1 === 1 ? 'companion' : 'companions' }}
+            </span>
           </div>
         </div>
 
-        <div class="admin__table-wrap">
-          <table class="admin__table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Companions</th>
-                <th>Status</th>
-                <th>Updated</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (g of filteredGuests(); track g.id) {
-                <tr>
-                  <td data-label="Name">
-                    <input
-                      class="admin__inline"
-                      [value]="g.name"
-                      #nameInput
-                      (keydown.enter)="saveGuest(g, nameInput.value, companionInput.value)" />
-                  </td>
-                  <td data-label="Companions">
-                    <input
-                      class="admin__inline admin__inline--num"
-                      type="number"
-                      min="0"
-                      max="20"
-                      [value]="g.companionCount"
-                      #companionInput
-                      (keydown.enter)="saveGuest(g, nameInput.value, companionInput.value)" />
-                  </td>
-                  <td data-label="Status">
-                    <span class="admin__badge" [class]="statusClass(g)">{{ statusLabel(g) }}</span>
-                  </td>
-                  <td data-label="Updated">{{ g.dateUpdated | date: 'MMM d, y · h:mm a' }}</td>
-                  <td class="admin__actions" data-label="Actions">
-                    <button
-                      type="button"
-                      class="admin__btn admin__btn--primary"
-                      (click)="saveGuest(g, nameInput.value, companionInput.value)"
-                      [disabled]="busy()">
-                      Save
-                    </button>
-                    @if (g.dateResponded) {
-                      <button type="button" class="admin__btn" (click)="clearResponse(g)" [disabled]="busy()">
-                        Clear RSVP
-                      </button>
-                    }
-                    <button type="button" class="admin__btn admin__btn--danger" (click)="removeGuest(g)" [disabled]="busy()">
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5" class="admin__empty">
-                    @if (guests().length === 0) {
-                      No guests yet. Add names above so invitees can find themselves on RSVP search.
-                    } @else {
-                      No guests match this search or filter.
-                    }
-                  </td>
-                </tr>
+        @if (guestModalMode() === 'edit') {
+          <fieldset class="field">
+            <legend class="field__label">RSVP Status</legend>
+            <div class="status-picker" role="radiogroup">
+              <button
+                type="button"
+                class="status-picker__btn"
+                [class.is-on]="formStatus() === 'awaiting'"
+                (click)="formStatus.set('awaiting')">
+                Awaiting
+              </button>
+              <button
+                type="button"
+                class="status-picker__btn status-picker__btn--yes"
+                [class.is-on]="formStatus() === 'accepted'"
+                (click)="formStatus.set('accepted')">
+                Accepting
+              </button>
+              <button
+                type="button"
+                class="status-picker__btn status-picker__btn--no"
+                [class.is-on]="formStatus() === 'declined'"
+                (click)="formStatus.set('declined')">
+                Declining
+              </button>
+            </div>
+          </fieldset>
+
+          @if (formCompanionNames().length > 0) {
+            <fieldset class="field">
+              <legend class="field__label">Companion Names (Optional)</legend>
+              <div class="companion-inputs">
+                @for (cname of formCompanionNames(); track $index) {
+                  <input
+                    class="field__input"
+                    type="text"
+                    maxlength="120"
+                    [name]="'companion_' + $index"
+                    [placeholder]="'Companion ' + ($index + 1) + ' full name'"
+                    [ngModel]="cname"
+                    (ngModelChange)="onFormCompanionNameInput($index, $event)" />
+                }
+              </div>
+            </fieldset>
+          }
+
+          <label class="field">
+            <span class="field__label">Message / Note</span>
+            <textarea
+              class="field__input field__textarea"
+              name="formMessage"
+              rows="3"
+              maxlength="500"
+              placeholder="Optional RSVP note from guest…"
+              [ngModel]="formMessage()"
+              (ngModelChange)="formMessage.set($event)"></textarea>
+          </label>
+        } @else {
+          <label class="checkbox-row">
+            <input
+              type="checkbox"
+              name="keepAdding"
+              [ngModel]="keepAdding()"
+              (ngModelChange)="keepAdding.set($event)" />
+            <span>Keep this dialog open to add another guest</span>
+          </label>
+        }
+
+        @if (modalError()) {
+          <p class="banner banner--error" role="alert">{{ modalError() }}</p>
+        }
+
+        <footer class="modal__foot">
+          @if (guestModalMode() === 'edit' && editingGuest(); as eg) {
+            <button
+              type="button"
+              class="btn btn--ghost modal__foot-left"
+              (click)="closeGuestModal(); openGuestHistory(eg)">
+              History ({{ eg.updateCount ?? 0 }})
+            </button>
+          }
+          <button type="button" class="btn btn--subtle" (click)="closeGuestModal()" [disabled]="modalSaving()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn--primary" [disabled]="modalSaving() || !formName().trim()">
+            {{ modalSaving() ? 'Saving…' : guestModalMode() === 'add' ? 'Add Guest' : 'Save Changes' }}
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Update History Modal -->
+@if (historyModalOpen()) {
+  <div class="modal-backdrop" (click)="closeHistoryModal()" role="presentation">
+    <div
+      class="modal modal--history"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Update history"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div class="history-head">
+          <p class="modal__kicker">
+            {{ historyModalScope() === 'guest' ? 'Guest Audit Trail' : 'All Guest Activity' }}
+          </p>
+          <div class="history-head__title-row">
+            <h2 class="modal__title">
+              @if (historyModalScope() === 'guest' && historyTargetGuest(); as tg) {
+                {{ tg.name }}
+              } @else {
+                Update History
               }
-            </tbody>
-          </table>
+            </h2>
+            <span class="update-count-badge">
+              {{ historyUpdateCount() }} {{ historyUpdateCount() === 1 ? 'update' : 'updates' }}
+            </span>
+          </div>
+          @if (historyModalScope() === 'guest' && historyTargetGuest(); as tg) {
+            <p class="history-head__sub">
+              <span class="status-pill status-pill--sm" [class]="statusClass(tg)">
+                <span class="status-pill__dot" aria-hidden="true"></span>
+                {{ statusLabel(tg) }}
+              </span>
+              <span>{{ partySize(tg) }} {{ partySize(tg) === 1 ? 'guest' : 'guests' }} total</span>
+              <button type="button" class="link-btn" (click)="openAllHistory()">View all history →</button>
+            </p>
+          }
         </div>
-      </section>
-    } @else {
-      <section class="admin__panel">
-        <p class="admin__hint">
-          Guests who have already sent an RSVP. Companion names appear when they filled them in.
-        </p>
-        <div class="admin__table-wrap">
-          <table class="admin__table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Reply</th>
-                <th>Message</th>
-                <th>Companions</th>
-                <th>Responded</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of respondents(); track r.id) {
-                <tr>
-                  <td data-label="Name">
-                    <strong>{{ r.name }}</strong>
-                  </td>
-                  <td data-label="Reply">
-                    <span class="admin__badge" [class]="statusClass(r)">{{ statusLabel(r) }}</span>
-                  </td>
-                  <td data-label="Message">{{ r.message || '—' }}</td>
-                  <td data-label="Companions">
-                    @if (r.companions.length) {
-                      <ul class="admin__companions">
-                        @for (c of r.companions; track c.id) {
-                          <li>{{ c.name || 'Unnamed companion' }}</li>
+        <button type="button" class="modal__close" (click)="closeHistoryModal()" aria-label="Close history modal">×</button>
+      </header>
+
+      @if (historyModalScope() === 'all') {
+        <div class="history-controls">
+          <div class="history-metrics">
+            <span class="history-metric">
+              <strong>{{ historyUpdateCount() }}</strong> updates
+            </span>
+            <span class="history-metric">
+              <strong>{{ historyGuestUpdateCount() }}</strong> guest RSVPs
+            </span>
+            <span class="history-metric">
+              <strong>{{ historyAdminUpdateCount() }}</strong> admin edits
+            </span>
+            <span class="history-metric">
+              <strong>{{ historyTotalCount() }}</strong> total logs
+            </span>
+          </div>
+
+          <div class="history-bar">
+            <div class="history-chips" role="group" aria-label="Filter update history">
+              <button
+                type="button"
+                class="chip-btn"
+                [class.is-on]="historyFilter() === 'all'"
+                (click)="historyFilter.set('all')">
+                All
+              </button>
+              <button
+                type="button"
+                class="chip-btn"
+                [class.is-on]="historyFilter() === 'updates'"
+                (click)="historyFilter.set('updates')">
+                Updates Only
+              </button>
+              <button
+                type="button"
+                class="chip-btn"
+                [class.is-on]="historyFilter() === 'guest'"
+                (click)="historyFilter.set('guest')">
+                Guest RSVPs
+              </button>
+              <button
+                type="button"
+                class="chip-btn"
+                [class.is-on]="historyFilter() === 'admin'"
+                (click)="historyFilter.set('admin')">
+                Admin Edits
+              </button>
+            </div>
+
+            <label class="search-box search-box--compact">
+              <span class="visually-hidden">Search history</span>
+              <svg class="search-box__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                name="historySearch"
+                placeholder="Filter by guest or change…"
+                [ngModel]="historySearch()"
+                (ngModelChange)="historySearch.set($event)" />
+            </label>
+          </div>
+        </div>
+      }
+
+      <div class="modal__body modal__body--scroll">
+        @if (historyLoading()) {
+          <div class="history-loading">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Loading update history…</span>
+          </div>
+        } @else if (historyError()) {
+          <p class="banner banner--error" role="alert">{{ historyError() }}</p>
+        } @else {
+          @if (displayedHistory().length > 0) {
+            <ol class="timeline">
+              @for (item of displayedHistory(); track item.entry.id) {
+                <li class="timeline__item">
+                  <span class="timeline__dot" [class]="actionClass(item.entry.action)" aria-hidden="true"></span>
+                  <article class="history-card">
+                    <header class="history-card__top">
+                      <div class="history-card__badges">
+                        <span class="seq-badge">#{{ item.sequence }}</span>
+                        <span class="action-badge" [class]="actionClass(item.entry.action)">
+                          {{ actionLabel(item.entry.action) }}
+                        </span>
+                        @if (historyModalScope() === 'all') {
+                          <strong class="history-card__guest">{{ item.entry.guestName }}</strong>
                         }
-                      </ul>
-                    } @else if (r.companionCount > 0) {
-                      Allowed {{ r.companionCount }}, none named
-                    } @else {
-                      Guest only
+                        <span class="actor-badge" [class.is-guest]="item.entry.actorType === 'guest'">
+                          {{ item.entry.actorType === 'guest' ? 'Guest' : 'Admin · ' + item.entry.actorName }}
+                        </span>
+                      </div>
+                      <time class="history-card__time" [attr.datetime]="item.entry.dateAdded">
+                        {{ item.entry.dateAdded | date: 'MMM d, y · h:mm a' }}
+                      </time>
+                    </header>
+
+                    <p class="history-card__summary">{{ item.entry.summary }}</p>
+
+                    @if (item.entry.changes.length) {
+                      <div class="diff-list">
+                        @for (change of item.entry.changes; track $index) {
+                          <div class="diff-row">
+                            <span class="diff-row__label">{{ change.label }}</span>
+                            <div class="diff-row__values">
+                              @if (change.oldValue !== null && change.newValue !== null) {
+                                <span class="diff-val diff-val--old">{{ change.oldValue }}</span>
+                                <span class="diff-arrow" aria-hidden="true">→</span>
+                                <span class="diff-val diff-val--new">{{ change.newValue }}</span>
+                              } @else if (change.newValue !== null) {
+                                <span class="diff-val diff-val--empty">None</span>
+                                <span class="diff-arrow" aria-hidden="true">→</span>
+                                <span class="diff-val diff-val--new">{{ change.newValue }}</span>
+                              } @else if (change.oldValue !== null) {
+                                <span class="diff-val diff-val--old">{{ change.oldValue }}</span>
+                                <span class="diff-arrow" aria-hidden="true">→</span>
+                                <span class="diff-val diff-val--empty">Cleared</span>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
                     }
-                  </td>
-                  <td data-label="Responded">{{ r.dateResponded | date: 'MMM d, y · h:mm a' }}</td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5" class="admin__empty">No responses yet. They will appear here after guests send an RSVP.</td>
-                </tr>
+                  </article>
+                </li>
               }
-            </tbody>
-          </table>
+            </ol>
+          } @else {
+            <div class="history-empty">
+              <p class="history-empty__title">
+                {{ historyModalScope() === 'guest' ? 'No updates recorded yet' : 'No matching history entries' }}
+              </p>
+              <p class="history-empty__sub">
+                @if (historyModalScope() === 'guest') {
+                  Changes will appear here whenever this guest submits/updates an RSVP or an admin edits their details.
+                } @else {
+                  Update logs are saved automatically whenever guests RSVP or admins add, edit, clear, or delete guests.
+                }
+              </p>
+            </div>
+          }
+
+          @if (historyModalScope() === 'guest' && historyTargetGuest(); as tg) {
+            <div class="history-origin">
+              <span class="history-origin__dot" aria-hidden="true"></span>
+              <span>
+                Added to invite list on
+                <strong>{{ (guestOriginEntry()?.dateAdded || tg.dateAdded) | date: 'MMM d, y · h:mm a' }}</strong>
+                @if (guestOriginEntry(); as origin) {
+                  by <strong>{{ origin.actorName }}</strong>
+                }
+              </span>
+            </div>
+          }
+        }
+      </div>
+
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--primary" (click)="closeHistoryModal()">Done</button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Confirm Clear / Delete Modal -->
+@if (confirmDialog(); as dialog) {
+  <div class="modal-backdrop" (click)="closeConfirm()" role="presentation">
+    <div
+      class="modal modal--confirm"
+      role="alertdialog"
+      aria-modal="true"
+      [attr.aria-label]="dialog.title"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <p class="modal__kicker">{{ dialog.kind === 'delete' ? 'Permanent Action' : 'Reset RSVP' }}</p>
+          <h2 class="modal__title">{{ dialog.title }}</h2>
         </div>
-      </section>
-    }
-  }
-</div>
+        <button type="button" class="modal__close" (click)="closeConfirm()" aria-label="Close confirmation">×</button>
+      </header>
+      <div class="modal__body">
+        <p class="confirm-copy">{{ dialog.body }}</p>
+      </div>
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--subtle" (click)="closeConfirm()" [disabled]="confirmBusy()">Cancel</button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn--danger]="dialog.kind === 'delete'"
+          [class.btn--primary]="dialog.kind === 'clear'"
+          (click)="runConfirm()"
+          [disabled]="confirmBusy()">
+          {{ confirmBusy() ? 'Working…' : dialog.confirmLabel }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}

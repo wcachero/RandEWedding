@@ -36,8 +36,13 @@ export async function hashPassword(password: string, saltB64?: string): Promise<
 }
 
 export async function verifyPassword(password: string, hash: string, salt: string): Promise<boolean> {
-  const next = await hashPassword(password, salt);
-  return next.hash === hash;
+  try {
+    const next = await hashPassword(password, salt);
+    return next.hash === hash;
+  } catch (err) {
+    console.error('Password verification error:', err);
+    return false;
+  }
 }
 
 export function nowIso(): string {
@@ -71,20 +76,30 @@ export function isSecureRequest(request: Request): boolean {
   return url.protocol === 'https:';
 }
 
-export async function ensureAdminUser(env: Env): Promise<void> {
-  const existing = await env.DB.prepare('SELECT id FROM admin_user LIMIT 1').first();
-  if (existing) return;
+let adminBootstrapPromise: Promise<void> | null = null;
 
-  const username = env.ADMIN_BOOTSTRAP_USER || 'admin000';
-  const password = env.ADMIN_BOOTSTRAP_PASS || '#admin0001';
-  const { hash, salt } = await hashPassword(password);
-  const ts = nowIso();
-  await env.DB.prepare(
-    `INSERT INTO admin_user (username, password_hash, password_salt, date_added, date_updated)
-     VALUES (?, ?, ?, ?, ?)`,
-  )
-    .bind(username, hash, salt, ts, ts)
-    .run();
+export async function ensureAdminUser(env: Env): Promise<void> {
+  if (adminBootstrapPromise) return adminBootstrapPromise;
+
+  adminBootstrapPromise = (async () => {
+    const existing = await env.DB.prepare('SELECT id FROM admin_user LIMIT 1').first();
+    if (existing) return;
+
+    const username = env.ADMIN_BOOTSTRAP_USER || 'admin000';
+    const password = env.ADMIN_BOOTSTRAP_PASS || '#admin0001';
+    const { hash, salt } = await hashPassword(password);
+    const ts = nowIso();
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO admin_user (username, password_hash, password_salt, date_added, date_updated)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+      .bind(username, hash, salt, ts, ts)
+      .run();
+  })().finally(() => {
+    adminBootstrapPromise = null;
+  });
+
+  return adminBootstrapPromise;
 }
 
 export async function requireAdmin(env: Env, request: Request): Promise<{ id: number; username: string } | Response> {

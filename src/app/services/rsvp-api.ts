@@ -18,6 +18,7 @@ export interface GuestRecord {
   dateResponded: string | null;
   dateAdded: string;
   dateUpdated: string;
+  updateCount?: number;
   companions: GuestCompanion[];
   responded?: boolean;
 }
@@ -28,6 +29,60 @@ export interface GuestSearchHit {
   companionCount: number;
   responded: boolean;
   joyfullyAccept: boolean | null;
+}
+
+export type HistoryAction =
+  | 'created'
+  | 'updated'
+  | 'rsvp_submitted'
+  | 'rsvp_updated'
+  | 'rsvp_cleared'
+  | 'deleted';
+
+export type HistoryActorType = 'admin' | 'guest';
+
+export interface HistoryChangeItem {
+  field: string;
+  label: string;
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+export interface HistoryRecord {
+  id: number;
+  guestId: number | null;
+  guestName: string;
+  action: HistoryAction;
+  actorType: HistoryActorType;
+  actorName: string;
+  summary: string;
+  changes: HistoryChangeItem[];
+  dateAdded: string;
+}
+
+export interface HistorySummary {
+  totalLogs: number;
+  totalUpdates: number;
+}
+
+export interface GuestHistoryResponse {
+  guest: {
+    id: number;
+    name: string;
+    dateAdded: string;
+    dateUpdated: string;
+  };
+  updateCount: number;
+  totalEntries: number;
+  history: HistoryRecord[];
+}
+
+export interface AllHistoryResponse {
+  totalCount: number;
+  updateCount: number;
+  guestUpdateCount: number;
+  adminUpdateCount: number;
+  history: HistoryRecord[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -68,8 +123,10 @@ export class RsvpApi {
     return this.http.get<{ username: string }>('/api/admin/me', { withCredentials: true });
   }
 
-  listGuests(): Observable<{ guests: GuestRecord[] }> {
-    return this.http.get<{ guests: GuestRecord[] }>('/api/admin/guests', { withCredentials: true });
+  listGuests(): Observable<{ guests: GuestRecord[]; historySummary?: HistorySummary }> {
+    return this.http.get<{ guests: GuestRecord[]; historySummary?: HistorySummary }>('/api/admin/guests', {
+      withCredentials: true,
+    });
   }
 
   createGuest(name: string, companionCount: number): Observable<{ guest: GuestRecord }> {
@@ -87,6 +144,7 @@ export class RsvpApi {
       companionCount?: number;
       joyfullyAccept?: boolean | null;
       message?: string | null;
+      companions?: Array<{ name?: string | null }>;
       clearResponse?: boolean;
     },
   ): Observable<{ guest: GuestRecord }> {
@@ -101,6 +159,25 @@ export class RsvpApi {
 
   listRespondents(): Observable<{ respondents: GuestRecord[] }> {
     return this.http.get<{ respondents: GuestRecord[] }>('/api/admin/respondents', {
+      withCredentials: true,
+    });
+  }
+
+  getGuestHistory(id: number): Observable<GuestHistoryResponse> {
+    return this.http.get<GuestHistoryResponse>(`/api/admin/guests/${id}/history`, {
+      withCredentials: true,
+    });
+  }
+
+  getAllHistory(options?: {
+    actorType?: HistoryActorType;
+    limit?: number;
+  }): Observable<AllHistoryResponse> {
+    let params = new HttpParams();
+    if (options?.actorType) params = params.set('actorType', options.actorType);
+    if (options?.limit) params = params.set('limit', String(options.limit));
+    return this.http.get<AllHistoryResponse>('/api/admin/history', {
+      params,
       withCredentials: true,
     });
   }

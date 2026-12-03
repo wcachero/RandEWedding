@@ -42,8 +42,13 @@ export async function enforceRateLimit(
 
   let allowed = true;
   if (limiter) {
-    const result = await limiter.limit({ key });
-    allowed = result.success;
+    try {
+      const result = await limiter.limit({ key });
+      allowed = result.success;
+    } catch (err) {
+      console.error('Rate limiter binding failed, using in-memory fallback:', err);
+      allowed = allowLocal(key, LOCAL_LIMITS[kind]);
+    }
   } else {
     allowed = allowLocal(key, LOCAL_LIMITS[kind]);
   }

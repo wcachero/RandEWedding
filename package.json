@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "api": "wrangler dev --port 8787 --local --persist-to .wrangler/state",
+    "api": "wrangler dev --ip 127.0.0.1 --port 8787 --local --persist-to .wrangler/state",
     "db:migrate:local": "wrangler d1 migrations apply randewedding-rsvp --local --persist-to .wrangler/state",
     "db:migrate:remote": "wrangler d1 migrations apply randewedding-rsvp --remote",
     "dev": "npm run db:migrate:local && npx --yes concurrently -k -n api,web -c cyan,magenta \"npm run api\" \"npm start\"",

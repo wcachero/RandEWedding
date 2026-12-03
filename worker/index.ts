@@ -9,9 +9,18 @@ import {
   requireAdmin,
   verifyPassword,
 } from './auth';
+import {
+  buildCreatedChanges,
+  buildDeletedChanges,
+  diffGuestSnapshots,
+  prepareHistoryInsert,
+  serializeHistoryRow,
+  summarizeHistoryAction,
+  type GuestSnapshot,
+} from './history';
 import { enforceRateLimit, rateLimitKind } from './rate-limit';
 import { ensureSchema } from './schema';
-import type { CompanionRow, Env, GuestRow } from './types';
+import type { CompanionRow, Env, GuestRow, GuestUpdateHistoryRow } from './types';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -21,8 +30,13 @@ export default {
       try {
         return await handleApi(request, env, url);
       } catch (err) {
-        console.error(err);
-        return json({ error: 'Server error' }, 500);
+        console.error('API error:', err);
+        const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+        const detail = err instanceof Error ? err.message : String(err);
+        return withCors(
+          request,
+          json(isLocal ? { error: 'Server error', detail } : { error: 'Server error' }, 500),
+        );
       }
     }
 
@@ -105,32 +119,77 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const guest = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(body.guestId).first<GuestRow>();
     if (!guest) return withCors(request, json({ error: 'Guest not found' }, 404));
 
+    const previousCompanions = await listCompanions(env, guest.id);
     const allowed = Math.max(0, guest.companion_count ?? 0);
-    const companions = Array.isArray(body.companions) ? body.companions.slice(0, allowed) : [];
-    if (companions.length > allowed) {
+    const rawCompanions = Array.isArray(body.companions) ? body.companions : [];
+    if (rawCompanions.length > allowed) {
       return withCors(request, json({ error: `At most ${allowed} companion(s) allowed` }, 400));
     }
+    const companions = rawCompanions.slice(0, allowed).map((c) => ({
+      name: (c.name || '').trim().slice(0, 120) || null,
+    }));
 
     const ts = nowIso();
     const message = (body.message || '').trim().slice(0, 500) || null;
+    const nextJoyfully = body.joyfullyAccept ? 1 : 0;
+
+    const beforeSnapshot: GuestSnapshot = {
+      name: guest.name,
+      companionCount: guest.companion_count ?? 0,
+      joyfullyAccept: guest.joyfully_accept,
+      message: guest.message,
+      companions: previousCompanions.map((c) => ({ name: c.name })),
+    };
+    const afterSnapshot: GuestSnapshot = {
+      name: guest.name,
+      companionCount: guest.companion_count ?? 0,
+      joyfullyAccept: nextJoyfully,
+      message,
+      companions,
+    };
+
+    const isUpdate = guest.date_responded != null || guest.joyfully_accept != null;
+    const action = isUpdate ? 'rsvp_updated' : 'rsvp_submitted';
+    const changes = diffGuestSnapshots(beforeSnapshot, afterSnapshot);
+    const recordedChanges = changes.length
+      ? changes
+      : [
+          {
+            field: 'rsvp',
+            label: 'RSVP Confirmation',
+            oldValue: null,
+            newValue: 'Re-submitted with identical details',
+          },
+        ];
 
     await env.DB.batch([
       env.DB.prepare(
         `UPDATE guest_list
          SET joyfully_accept = ?, message = ?, date_responded = ?, date_updated = ?
          WHERE id = ?`,
-      ).bind(body.joyfullyAccept ? 1 : 0, message, ts, ts, guest.id),
+      ).bind(nextJoyfully, message, ts, ts, guest.id),
       env.DB.prepare(`DELETE FROM companion WHERE guest_id = ?`).bind(guest.id),
       ...companions.map((c) =>
         env.DB.prepare(
           `INSERT INTO companion (guest_id, name, date_added, date_updated) VALUES (?, ?, ?, ?)`,
-        ).bind(guest.id, (c.name || '').trim().slice(0, 120) || null, ts, ts),
+        ).bind(guest.id, c.name, ts, ts),
       ),
+      prepareHistoryInsert(env, {
+        guestId: guest.id,
+        guestName: guest.name,
+        action,
+        actorType: 'guest',
+        actorName: guest.name,
+        changes: recordedChanges,
+        summary: summarizeHistoryAction(action, changes, nextJoyfully),
+        dateAdded: ts,
+      }),
     ]);
 
     const updated = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(guest.id).first<GuestRow>();
     const savedCompanions = await listCompanions(env, guest.id);
-    return withCors(request, json({ ok: true, guest: serializeGuest(updated!, savedCompanions) }));
+    const updateCount = await countGuestUpdates(env, guest.id);
+    return withCors(request, json({ ok: true, guest: serializeGuest(updated!, savedCompanions, updateCount) }));
   }
 
   // Admin auth
@@ -189,21 +248,50 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (admin instanceof Response) return withCors(request, admin);
 
     if (method === 'GET') {
-      const { results } = await env.DB.prepare(
-        `SELECT * FROM guest_list ORDER BY name COLLATE NOCASE ASC`,
-      ).all<GuestRow>();
-      const guests = [];
-      for (const g of results || []) {
-        guests.push(serializeGuest(g, await listCompanions(env, g.id)));
+      const [guestRes, companionRes, updateCountRes, historySummaryRow] = await Promise.all([
+        env.DB.prepare(`SELECT * FROM guest_list ORDER BY name COLLATE NOCASE ASC`).all<GuestRow>(),
+        env.DB.prepare(`SELECT * FROM companion ORDER BY id ASC`).all<CompanionRow>(),
+        env.DB.prepare(
+          `SELECT guest_id, COUNT(*) AS update_count
+           FROM guest_update_history
+           WHERE guest_id IS NOT NULL AND action != 'created'
+           GROUP BY guest_id`,
+        ).all<{ guest_id: number; update_count: number }>(),
+        env.DB.prepare(
+          `SELECT
+             COUNT(*) AS total_logs,
+             COALESCE(SUM(CASE WHEN action != 'created' THEN 1 ELSE 0 END), 0) AS total_updates
+           FROM guest_update_history`,
+        ).first<{ total_logs: number; total_updates: number }>(),
+      ]);
+
+      const companionsByGuest = groupCompanions(companionRes.results || []);
+      const updateCountsByGuest = new Map<number, number>();
+      for (const row of updateCountRes.results || []) {
+        updateCountsByGuest.set(row.guest_id, Number(row.update_count) || 0);
       }
-      return withCors(request, json({ guests }));
+
+      const guests = (guestRes.results || []).map((g) =>
+        serializeGuest(g, companionsByGuest.get(g.id) || [], updateCountsByGuest.get(g.id) || 0),
+      );
+
+      return withCors(
+        request,
+        json({
+          guests,
+          historySummary: {
+            totalLogs: Number(historySummaryRow?.total_logs) || 0,
+            totalUpdates: Number(historySummaryRow?.total_updates) || 0,
+          },
+        }),
+      );
     }
 
     if (method === 'POST') {
       const body = await readJson<{ name?: string; companionCount?: number }>(request);
       const name = (body?.name || '').trim();
       if (!name) return withCors(request, json({ error: 'Name is required' }, 400));
-      const companionCount = Math.max(0, Math.min(20, Number(body?.companionCount ?? 0) || 0));
+      const companionCount = Math.max(0, Math.min(20, Math.floor(Number(body?.companionCount ?? 0) || 0)));
       const ts = nowIso();
       const result = await env.DB.prepare(
         `INSERT INTO guest_list (name, joyfully_accept, message, companion_count, date_responded, date_added, date_updated)
@@ -212,9 +300,110 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         .bind(name, companionCount, ts, ts)
         .run();
       const id = Number(result.meta.last_row_id);
+      const createdSnapshot: GuestSnapshot = {
+        name,
+        companionCount,
+        joyfullyAccept: null,
+        message: null,
+        companions: [],
+      };
+      await prepareHistoryInsert(env, {
+        guestId: id,
+        guestName: name,
+        action: 'created',
+        actorType: 'admin',
+        actorName: admin.username,
+        changes: buildCreatedChanges(createdSnapshot),
+        dateAdded: ts,
+      }).run();
+
       const guest = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(id).first<GuestRow>();
-      return withCors(request, json({ guest: serializeGuest(guest!, []) }, 201));
+      return withCors(request, json({ guest: serializeGuest(guest!, [], 0) }, 201));
     }
+  }
+
+  // Admin per-guest update history
+  if (method === 'GET' && /^\/api\/admin\/guests\/\d+\/history$/.test(path)) {
+    const admin = await requireAdmin(env, request);
+    if (admin instanceof Response) return withCors(request, admin);
+    const id = Number(path.split('/')[4]);
+
+    const guest = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(id).first<GuestRow>();
+    if (!guest) return withCors(request, json({ error: 'Guest not found' }, 404));
+
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM guest_update_history
+       WHERE guest_id = ?
+       ORDER BY date_added DESC, id DESC
+       LIMIT 200`,
+    )
+      .bind(id)
+      .all<GuestUpdateHistoryRow>();
+
+    const entries = (results || []).map(serializeHistoryRow);
+    const updateCount = entries.filter((e) => e.action !== 'created').length;
+
+    return withCors(
+      request,
+      json({
+        guest: {
+          id: guest.id,
+          name: guest.name,
+          dateAdded: guest.date_added,
+          dateUpdated: guest.date_updated,
+        },
+        updateCount,
+        totalEntries: entries.length,
+        history: entries,
+      }),
+    );
+  }
+
+  // Admin global update history
+  if (method === 'GET' && path === '/api/admin/history') {
+    const admin = await requireAdmin(env, request);
+    if (admin instanceof Response) return withCors(request, admin);
+
+    const limitParam = Number(url.searchParams.get('limit') || 200);
+    const limit = Math.max(1, Math.min(500, Number.isFinite(limitParam) ? Math.floor(limitParam) : 200));
+    const actorType = url.searchParams.get('actorType');
+
+    let query = `SELECT * FROM guest_update_history`;
+    const bindings: unknown[] = [];
+    if (actorType === 'admin' || actorType === 'guest') {
+      query += ` WHERE actor_type = ?`;
+      bindings.push(actorType);
+    }
+    query += ` ORDER BY date_added DESC, id DESC LIMIT ?`;
+    bindings.push(limit);
+
+    const [rowsRes, countsRow] = await Promise.all([
+      env.DB.prepare(query).bind(...bindings).all<GuestUpdateHistoryRow>(),
+      env.DB.prepare(
+        `SELECT
+           COUNT(*) AS total_count,
+           COALESCE(SUM(CASE WHEN action != 'created' THEN 1 ELSE 0 END), 0) AS update_count,
+           COALESCE(SUM(CASE WHEN actor_type = 'guest' THEN 1 ELSE 0 END), 0) AS guest_update_count,
+           COALESCE(SUM(CASE WHEN actor_type = 'admin' AND action != 'created' THEN 1 ELSE 0 END), 0) AS admin_update_count
+         FROM guest_update_history`,
+      ).first<{
+        total_count: number;
+        update_count: number;
+        guest_update_count: number;
+        admin_update_count: number;
+      }>(),
+    ]);
+
+    return withCors(
+      request,
+      json({
+        totalCount: Number(countsRow?.total_count) || 0,
+        updateCount: Number(countsRow?.update_count) || 0,
+        guestUpdateCount: Number(countsRow?.guest_update_count) || 0,
+        adminUpdateCount: Number(countsRow?.admin_update_count) || 0,
+        history: (rowsRes.results || []).map(serializeHistoryRow),
+      }),
+    );
   }
 
   if (/^\/api\/admin\/guests\/\d+$/.test(path)) {
@@ -228,54 +417,156 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         companionCount?: number;
         joyfullyAccept?: boolean | null;
         message?: string | null;
+        companions?: Array<{ name?: string | null }>;
         clearResponse?: boolean;
       }>(request);
 
       const guest = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(id).first<GuestRow>();
       if (!guest) return withCors(request, json({ error: 'Guest not found' }, 404));
 
+      const previousCompanions = await listCompanions(env, id);
+      const beforeSnapshot: GuestSnapshot = {
+        name: guest.name,
+        companionCount: guest.companion_count ?? 0,
+        joyfullyAccept: guest.joyfully_accept,
+        message: guest.message,
+        companions: previousCompanions.map((c) => ({ name: c.name })),
+      };
+
       const name = body?.name != null ? body.name.trim() : guest.name;
       if (!name) return withCors(request, json({ error: 'Name is required' }, 400));
       const companionCount =
         body?.companionCount != null
-          ? Math.max(0, Math.min(20, Number(body.companionCount) || 0))
+          ? Math.max(0, Math.min(20, Math.floor(Number(body.companionCount) || 0)))
           : guest.companion_count;
 
+      const ts = nowIso();
       let joyfully = guest.joyfully_accept;
       let message = guest.message;
       let dateResponded = guest.date_responded;
+      let nextCompanions: Array<{ name: string | null }> = previousCompanions.map((c) => ({ name: c.name }));
+      let replaceCompanions = false;
+
       if (body?.clearResponse) {
         joyfully = null;
         message = null;
         dateResponded = null;
-        await env.DB.prepare(`DELETE FROM companion WHERE guest_id = ?`).bind(id).run();
+        nextCompanions = [];
+        replaceCompanions = true;
       } else {
         if (body?.joyfullyAccept !== undefined) {
           joyfully = body.joyfullyAccept === null ? null : body.joyfullyAccept ? 1 : 0;
-          if (joyfully === null) dateResponded = null;
-          else if (!dateResponded) dateResponded = nowIso();
+          if (joyfully === null) {
+            dateResponded = null;
+          } else if (!dateResponded) {
+            dateResponded = ts;
+          }
         }
         if (body?.message !== undefined) {
           message = (body.message || '').trim().slice(0, 500) || null;
         }
+        if (Array.isArray(body?.companions)) {
+          nextCompanions = body.companions
+            .slice(0, companionCount)
+            .map((c) => ({ name: (c.name || '').trim().slice(0, 120) || null }))
+            .filter((c) => c.name !== null);
+          replaceCompanions = true;
+        } else if (nextCompanions.length > companionCount) {
+          nextCompanions = nextCompanions.slice(0, companionCount);
+          replaceCompanions = true;
+        }
       }
 
-      const ts = nowIso();
-      await env.DB.prepare(
-        `UPDATE guest_list
-         SET name = ?, companion_count = ?, joyfully_accept = ?, message = ?, date_responded = ?, date_updated = ?
-         WHERE id = ?`,
-      )
-        .bind(name, companionCount, joyfully, message, dateResponded, ts, id)
-        .run();
+      const afterSnapshot: GuestSnapshot = {
+        name,
+        companionCount,
+        joyfullyAccept: joyfully,
+        message,
+        companions: nextCompanions,
+      };
+
+      const changes = diffGuestSnapshots(beforeSnapshot, afterSnapshot);
+      const shouldRecordHistory = body?.clearResponse ? true : changes.length > 0;
+      const action = body?.clearResponse ? 'rsvp_cleared' : 'updated';
+
+      const statements: D1PreparedStatement[] = [
+        env.DB.prepare(
+          `UPDATE guest_list
+           SET name = ?, companion_count = ?, joyfully_accept = ?, message = ?, date_responded = ?, date_updated = ?
+           WHERE id = ?`,
+        ).bind(name, companionCount, joyfully, message, dateResponded, ts, id),
+      ];
+
+      if (replaceCompanions) {
+        statements.push(env.DB.prepare(`DELETE FROM companion WHERE guest_id = ?`).bind(id));
+        for (const c of nextCompanions) {
+          statements.push(
+            env.DB.prepare(
+              `INSERT INTO companion (guest_id, name, date_added, date_updated) VALUES (?, ?, ?, ?)`,
+            ).bind(id, c.name, ts, ts),
+          );
+        }
+      }
+
+      if (shouldRecordHistory) {
+        const recordedChanges = changes.length
+          ? changes
+          : [
+              {
+                field: 'rsvp',
+                label: 'RSVP Response',
+                oldValue: 'Responded',
+                newValue: 'Cleared',
+              },
+            ];
+        statements.push(
+          prepareHistoryInsert(env, {
+            guestId: id,
+            guestName: name,
+            action,
+            actorType: 'admin',
+            actorName: admin.username,
+            changes: recordedChanges,
+            summary: summarizeHistoryAction(action, changes),
+            dateAdded: ts,
+          }),
+        );
+      }
+
+      await env.DB.batch(statements);
 
       const updated = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(id).first<GuestRow>();
       const companions = await listCompanions(env, id);
-      return withCors(request, json({ guest: serializeGuest(updated!, companions) }));
+      const updateCount = await countGuestUpdates(env, id);
+      return withCors(request, json({ guest: serializeGuest(updated!, companions, updateCount) }));
     }
 
     if (method === 'DELETE') {
-      await env.DB.prepare(`DELETE FROM guest_list WHERE id = ?`).bind(id).run();
+      const guest = await env.DB.prepare(`SELECT * FROM guest_list WHERE id = ?`).bind(id).first<GuestRow>();
+      if (!guest) return withCors(request, json({ error: 'Guest not found' }, 404));
+      const companions = await listCompanions(env, id);
+      const ts = nowIso();
+      const deletedSnapshot: GuestSnapshot = {
+        name: guest.name,
+        companionCount: guest.companion_count ?? 0,
+        joyfullyAccept: guest.joyfully_accept,
+        message: guest.message,
+        companions: companions.map((c) => ({ name: c.name })),
+      };
+
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM guest_list WHERE id = ?`).bind(id),
+        prepareHistoryInsert(env, {
+          guestId: null,
+          guestName: guest.name,
+          action: 'deleted',
+          actorType: 'admin',
+          actorName: admin.username,
+          changes: buildDeletedChanges(deletedSnapshot),
+          dateAdded: ts,
+        }),
+      ]);
+
       return withCors(request, json({ ok: true }));
     }
   }
@@ -284,15 +575,28 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (method === 'GET' && path === '/api/admin/respondents') {
     const admin = await requireAdmin(env, request);
     if (admin instanceof Response) return withCors(request, admin);
-    const { results } = await env.DB.prepare(
-      `SELECT * FROM guest_list
-       WHERE date_responded IS NOT NULL
-       ORDER BY date_responded DESC`,
-    ).all<GuestRow>();
-    const respondents = [];
-    for (const g of results || []) {
-      respondents.push(serializeGuest(g, await listCompanions(env, g.id)));
+    const [respRes, companionRes, updateCountRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT * FROM guest_list
+         WHERE date_responded IS NOT NULL
+         ORDER BY date_responded DESC`,
+      ).all<GuestRow>(),
+      env.DB.prepare(`SELECT * FROM companion ORDER BY id ASC`).all<CompanionRow>(),
+      env.DB.prepare(
+        `SELECT guest_id, COUNT(*) AS update_count
+         FROM guest_update_history
+         WHERE guest_id IS NOT NULL AND action != 'created'
+         GROUP BY guest_id`,
+      ).all<{ guest_id: number; update_count: number }>(),
+    ]);
+    const companionsByGuest = groupCompanions(companionRes.results || []);
+    const updateCountsByGuest = new Map<number, number>();
+    for (const row of updateCountRes.results || []) {
+      updateCountsByGuest.set(row.guest_id, Number(row.update_count) || 0);
     }
+    const respondents = (respRes.results || []).map((g) =>
+      serializeGuest(g, companionsByGuest.get(g.id) || [], updateCountsByGuest.get(g.id) || 0),
+    );
     return withCors(request, json({ respondents }));
   }
 
@@ -324,7 +628,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   return withCors(request, json({ error: 'Not found' }, 404));
 }
 
-function serializeGuest(guest: GuestRow, companions: CompanionRow[]) {
+function serializeGuest(guest: GuestRow, companions: CompanionRow[], updateCount = 0) {
   return {
     id: guest.id,
     name: guest.name,
@@ -334,6 +638,7 @@ function serializeGuest(guest: GuestRow, companions: CompanionRow[]) {
     dateResponded: guest.date_responded,
     dateAdded: guest.date_added,
     dateUpdated: guest.date_updated,
+    updateCount,
     companions: companions.map((c) => ({
       id: c.id,
       name: c.name,
@@ -343,6 +648,16 @@ function serializeGuest(guest: GuestRow, companions: CompanionRow[]) {
   };
 }
 
+function groupCompanions(rows: CompanionRow[]): Map<number, CompanionRow[]> {
+  const map = new Map<number, CompanionRow[]>();
+  for (const row of rows) {
+    const list = map.get(row.guest_id);
+    if (list) list.push(row);
+    else map.set(row.guest_id, [row]);
+  }
+  return map;
+}
+
 async function listCompanions(env: Env, guestId: number): Promise<CompanionRow[]> {
   const { results } = await env.DB.prepare(
     `SELECT * FROM companion WHERE guest_id = ? ORDER BY id ASC`,
@@ -350,6 +665,15 @@ async function listCompanions(env: Env, guestId: number): Promise<CompanionRow[]
     .bind(guestId)
     .all<CompanionRow>();
   return results || [];
+}
+
+async function countGuestUpdates(env: Env, guestId: number): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS cnt FROM guest_update_history WHERE guest_id = ? AND action != 'created'`,
+  )
+    .bind(guestId)
+    .first<{ cnt: number }>();
+  return Number(row?.cnt) || 0;
 }
 
 async function readJson<T>(request: Request): Promise<T | null> {
