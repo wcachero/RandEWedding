@@ -311,4 +311,64 @@ describe('Admin component', () => {
 
     expect(el.querySelector('.table-sync-overlay')).toBeNull();
   });
+
+  it('shows warning confirmation dialogs when clicking Edit, Clear, and Delete buttons', async () => {
+    const fixture = TestBed.createComponent(Admin);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const rows = Array.from(el.querySelectorAll('tbody tr'));
+    // Row 2 (index 2) is Carlos Mendoza (accepted -> has Edit, Clear, Delete)
+    const carlosRow = rows[2];
+
+    // 1. Clicking Edit shows warning dialog first, then Proceed opens Edit modal
+    const editBtn = Array.from(carlosRow.querySelectorAll<HTMLButtonElement>('.row-btn')).find((b) =>
+      b.textContent?.includes('Edit'),
+    )!;
+    editBtn.click();
+    fixture.detectChanges();
+
+    const editWarn = el.querySelector('.modal--confirm')!;
+    expect(editWarn).toBeTruthy();
+    expect(editWarn.textContent).toContain('Warning:');
+    expect(editWarn.textContent).toContain('Carlos Mendoza');
+
+    const proceedBtn = editWarn.querySelector<HTMLButtonElement>('.btn--primary')!;
+    proceedBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.modal--confirm')).toBeNull();
+    const editForm = el.querySelector('.modal--form')!;
+    expect(editForm).toBeTruthy();
+    expect(editForm.querySelector('.warning-callout')?.textContent).toContain('Update History');
+    editForm.querySelector<HTMLButtonElement>('.modal__close')!.click();
+    fixture.detectChanges();
+
+    // 2. Clicking Clear shows warning dialog before calling updateGuest
+    const clearBtn = Array.from(carlosRow.querySelectorAll<HTMLButtonElement>('.row-btn')).find((b) =>
+      b.textContent?.includes('Clear'),
+    )!;
+    clearBtn.click();
+    fixture.detectChanges();
+
+    const clearWarn = el.querySelector('.modal--confirm')!;
+    expect(clearWarn).toBeTruthy();
+    expect(clearWarn.textContent).toContain('Warning:');
+    expect(clearWarn.textContent).toContain('Clear RSVP for Carlos Mendoza?');
+    expect(apiMock.updateGuest).not.toHaveBeenCalled();
+    clearWarn.querySelector<HTMLButtonElement>('.btn--subtle')!.click();
+    fixture.detectChanges();
+
+    // 3. Clicking Delete shows permanent deletion warning dialog before calling deleteGuest
+    const deleteBtn = carlosRow.querySelector<HTMLButtonElement>('.row-btn--danger')!;
+    deleteBtn.click();
+    fixture.detectChanges();
+
+    const delWarn = el.querySelector('.modal--confirm')!;
+    expect(delWarn).toBeTruthy();
+    expect(delWarn.textContent).toContain('Warning: This cannot be undone');
+    expect(apiMock.deleteGuest).not.toHaveBeenCalled();
+  });
 });

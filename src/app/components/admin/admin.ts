@@ -32,9 +32,11 @@ export type SortDirection = 'asc' | 'desc';
 export type HistoryFilter = 'all' | 'updates' | 'guest' | 'admin';
 
 export interface ConfirmDialogState {
-  kind: 'delete' | 'clear';
+  kind: 'delete' | 'clear' | 'edit';
   guest: GuestRecord;
+  kicker: string;
   title: string;
+  warningText: string;
   body: string;
   confirmLabel: string;
 }
@@ -539,13 +541,30 @@ export class Admin implements OnInit {
     });
   }
 
+  protected requestEditGuest(guest: GuestRecord): void {
+    const seats = this.partySize(guest);
+    const status = this.statusLabel(guest);
+    this.confirmDialog.set({
+      kind: 'edit',
+      guest,
+      kicker: 'Warning · Edit Guest',
+      title: `Edit ${guest.name}?`,
+      warningText: `Warning: You are about to modify ${guest.name}'s record (${seats} ${seats === 1 ? 'guest' : 'guests'} total · currently ${status}).`,
+      body: 'Any changes you save to their name, companion allowance, RSVP status, companion names, or message will update the live guest list immediately and be logged in Update History.',
+      confirmLabel: 'Proceed to Edit',
+    });
+  }
+
   protected requestClearResponse(guest: GuestRecord): void {
+    const status = this.statusLabel(guest);
     this.confirmDialog.set({
       kind: 'clear',
       guest,
-      title: 'Clear RSVP response?',
-      body: `This will reset ${guest.name} back to Awaiting and clear their message and companion names so they can respond again. The change will be logged in update history.`,
-      confirmLabel: 'Clear RSVP',
+      kicker: 'Warning · Clear RSVP',
+      title: `Clear RSVP for ${guest.name}?`,
+      warningText: `Warning: This will erase ${guest.name}'s current "${status}" reply, message, and saved companion names.`,
+      body: 'Their status will be reset back to Awaiting so they can submit a new RSVP. This action will be recorded in Update History.',
+      confirmLabel: 'Yes, Clear RSVP',
     });
   }
 
@@ -554,9 +573,11 @@ export class Admin implements OnInit {
     this.confirmDialog.set({
       kind: 'delete',
       guest,
-      title: 'Delete guest from list?',
-      body: `Remove ${guest.name} (${seats} ${seats === 1 ? 'guest' : 'guests'} total) from the invite list? This cannot be undone, though the deletion will remain recorded in update history.`,
-      confirmLabel: 'Delete guest',
+      kicker: 'Warning · Permanent Deletion',
+      title: `Delete ${guest.name}?`,
+      warningText: `Warning: This cannot be undone. ${guest.name} (${seats} ${seats === 1 ? 'guest' : 'guests'} total, including companions) will be permanently removed.`,
+      body: 'They will no longer appear in the invitation RSVP search. A record of this deletion will stay saved in Update History.',
+      confirmLabel: 'Yes, Delete Guest',
     });
   }
 
@@ -568,6 +589,12 @@ export class Admin implements OnInit {
   protected runConfirm(): void {
     const dialog = this.confirmDialog();
     if (!dialog) return;
+
+    if (dialog.kind === 'edit') {
+      this.confirmDialog.set(null);
+      this.openEditModal(dialog.guest);
+      return;
+    }
 
     this.confirmBusy.set(true);
     this.error.set('');

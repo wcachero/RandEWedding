@@ -605,7 +605,7 @@
                     <button
                       type="button"
                       class="row-btn"
-                      (click)="openEditModal(g)"
+                      (click)="requestEditGuest(g)"
                       [disabled]="busy()"
                       title="Edit guest details">
                       <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -708,6 +708,15 @@
       </header>
 
       <form class="modal__body" (submit)="submitGuestModal($event)">
+        @if (guestModalMode() === 'edit') {
+          <div class="warning-callout warning-callout--compact" role="note">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+            </svg>
+            <span>Saving changes updates this guest's live RSVP record immediately and logs what changed in Update History.</span>
+          </div>
+        }
+
         <label class="field">
           <span class="field__label">Full Name</span>
           <input
@@ -1064,23 +1073,51 @@
   </div>
 }
 
-<!-- Confirm Clear / Delete Modal -->
+<!-- Warning Confirmation Modal (Edit / Clear / Delete) -->
 @if (confirmDialog(); as dialog) {
   <div class="modal-backdrop" (click)="closeConfirm()" role="presentation">
     <div
       class="modal modal--confirm"
+      [class.modal--danger]="dialog.kind === 'delete'"
+      [class.modal--warn]="dialog.kind === 'clear' || dialog.kind === 'edit'"
       role="alertdialog"
       aria-modal="true"
       [attr.aria-label]="dialog.title"
       (click)="$event.stopPropagation()">
       <header class="modal__head">
-        <div>
-          <p class="modal__kicker">{{ dialog.kind === 'delete' ? 'Permanent Action' : 'Reset RSVP' }}</p>
-          <h2 class="modal__title">{{ dialog.title }}</h2>
+        <div class="confirm-head">
+          <span
+            class="confirm-head__icon"
+            [class.is-danger]="dialog.kind === 'delete'"
+            [class.is-warn]="dialog.kind !== 'delete'"
+            aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+            </svg>
+          </span>
+          <div>
+            <p class="modal__kicker">{{ dialog.kicker }}</p>
+            <h2 class="modal__title">{{ dialog.title }}</h2>
+          </div>
         </div>
-        <button type="button" class="modal__close" (click)="closeConfirm()" aria-label="Close confirmation">×</button>
+        <button type="button" class="modal__close" (click)="closeConfirm()" aria-label="Close warning">×</button>
       </header>
       <div class="modal__body">
+        <div
+          class="warning-callout"
+          [class.warning-callout--danger]="dialog.kind === 'delete'"
+          role="alert">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+          </svg>
+          <span>{{ dialog.warningText }}</span>
+        </div>
         <p class="confirm-copy">{{ dialog.body }}</p>
       </div>
       <footer class="modal__foot">
@@ -1089,7 +1126,8 @@
           type="button"
           class="btn"
           [class.btn--danger]="dialog.kind === 'delete'"
-          [class.btn--primary]="dialog.kind === 'clear'"
+          [class.btn--warn]="dialog.kind === 'clear'"
+          [class.btn--primary]="dialog.kind === 'edit'"
           (click)="runConfirm()"
           [disabled]="confirmBusy()">
           @if (confirmBusy()) {
