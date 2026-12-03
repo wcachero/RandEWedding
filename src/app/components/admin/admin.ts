@@ -52,9 +52,15 @@ export class Admin implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly guestsLoaded = signal(false);
   protected readonly username = signal<string | null>(null);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+
+  protected readonly skeletonRows = [1, 2, 3, 4, 5, 6];
+  protected readonly historySkeletonItems = [1, 2, 3];
+  protected readonly initialLoading = computed(() => this.busy() && !this.guestsLoaded());
+  protected readonly refreshing = computed(() => this.busy() && this.guestsLoaded());
 
   protected readonly loginUser = signal('');
   protected readonly loginPass = signal('');
@@ -294,6 +300,7 @@ export class Admin implements OnInit {
     this.api.adminLogin(this.loginUser().trim(), this.loginPass()).subscribe({
       next: (res) => {
         this.busy.set(false);
+        this.guestsLoaded.set(false);
         this.username.set(res.username);
         this.loginPass.set('');
         this.refresh();
@@ -326,9 +333,13 @@ export class Admin implements OnInit {
       next: () => {
         this.username.set(null);
         this.guests.set([]);
+        this.guestsLoaded.set(false);
         this.historySummary.set({ totalLogs: 0, totalUpdates: 0 });
       },
-      error: () => this.username.set(null),
+      error: () => {
+        this.username.set(null);
+        this.guestsLoaded.set(false);
+      },
     });
   }
 
@@ -390,9 +401,11 @@ export class Admin implements OnInit {
         if (res.historySummary) {
           this.historySummary.set(res.historySummary);
         }
+        this.guestsLoaded.set(true);
         this.busy.set(false);
       },
       error: (err) => {
+        this.guestsLoaded.set(true);
         this.busy.set(false);
         this.error.set(err?.error?.error || 'Failed to load guests');
       },

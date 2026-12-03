@@ -97,7 +97,12 @@
         }
 
         <button type="submit" class="btn btn--primary btn--full" [disabled]="busy()">
-          {{ busy() ? 'Signing in…' : 'Sign in to Admin' }}
+          @if (busy()) {
+            <span class="spinner spinner--light spinner--sm" aria-hidden="true"></span>
+            <span>Signing in…</span>
+          } @else {
+            <span>Sign in to Admin</span>
+          }
         </button>
       </form>
     </section>
@@ -121,7 +126,7 @@
     }
 
     <!-- KPI Summary Cards (All figures include companions) -->
-    <section class="kpi-grid" aria-label="Guest headcount summary">
+    <section class="kpi-grid" aria-label="Guest headcount summary" [attr.aria-busy]="initialLoading()">
       <button
         type="button"
         class="kpi-card kpi-card--total"
@@ -137,14 +142,19 @@
             </svg>
           </span>
         </div>
-        <div class="kpi-card__value-row">
-          <span class="kpi-card__value">{{ stats().totalPeople }}</span>
-          <span class="kpi-card__tag">incl. companions</span>
-        </div>
-        <p class="kpi-card__meta">
-          <strong>{{ stats().totalInvites }}</strong> {{ stats().totalInvites === 1 ? 'invite' : 'invites' }}
-          · <strong>{{ stats().totalCompanions }}</strong> {{ stats().totalCompanions === 1 ? 'companion' : 'companions' }}
-        </p>
+        @if (initialLoading()) {
+          <span class="skeleton skeleton--kpi-num" aria-hidden="true"></span>
+          <span class="skeleton skeleton--kpi-meta" aria-hidden="true"></span>
+        } @else {
+          <div class="kpi-card__value-row">
+            <span class="kpi-card__value">{{ stats().totalPeople }}</span>
+            <span class="kpi-card__tag">incl. companions</span>
+          </div>
+          <p class="kpi-card__meta">
+            <strong>{{ stats().totalInvites }}</strong> {{ stats().totalInvites === 1 ? 'invite' : 'invites' }}
+            · <strong>{{ stats().totalCompanions }}</strong> {{ stats().totalCompanions === 1 ? 'companion' : 'companions' }}
+          </p>
+        }
       </button>
 
       <button
@@ -161,14 +171,19 @@
             </svg>
           </span>
         </div>
-        <div class="kpi-card__value-row">
-          <span class="kpi-card__value">{{ stats().acceptedPeople }}</span>
-          <span class="kpi-card__pct">{{ stats().acceptedPercent }}%</span>
-        </div>
-        <p class="kpi-card__meta">
-          <strong>{{ stats().acceptedInvites }}</strong> {{ stats().acceptedInvites === 1 ? 'invite' : 'invites' }}
-          · <strong>{{ stats().acceptedCompanions }}</strong> {{ stats().acceptedCompanions === 1 ? 'companion' : 'companions' }}
-        </p>
+        @if (initialLoading()) {
+          <span class="skeleton skeleton--kpi-num" aria-hidden="true"></span>
+          <span class="skeleton skeleton--kpi-meta" aria-hidden="true"></span>
+        } @else {
+          <div class="kpi-card__value-row">
+            <span class="kpi-card__value">{{ stats().acceptedPeople }}</span>
+            <span class="kpi-card__pct">{{ stats().acceptedPercent }}%</span>
+          </div>
+          <p class="kpi-card__meta">
+            <strong>{{ stats().acceptedInvites }}</strong> {{ stats().acceptedInvites === 1 ? 'invite' : 'invites' }}
+            · <strong>{{ stats().acceptedCompanions }}</strong> {{ stats().acceptedCompanions === 1 ? 'companion' : 'companions' }}
+          </p>
+        }
       </button>
 
       <button
@@ -185,14 +200,19 @@
             </svg>
           </span>
         </div>
-        <div class="kpi-card__value-row">
-          <span class="kpi-card__value">{{ stats().declinedPeople }}</span>
-          <span class="kpi-card__pct">{{ stats().declinedPercent }}%</span>
-        </div>
-        <p class="kpi-card__meta">
-          <strong>{{ stats().declinedInvites }}</strong> {{ stats().declinedInvites === 1 ? 'invite' : 'invites' }}
-          · <strong>{{ stats().declinedCompanions }}</strong> {{ stats().declinedCompanions === 1 ? 'companion' : 'companions' }}
-        </p>
+        @if (initialLoading()) {
+          <span class="skeleton skeleton--kpi-num" aria-hidden="true"></span>
+          <span class="skeleton skeleton--kpi-meta" aria-hidden="true"></span>
+        } @else {
+          <div class="kpi-card__value-row">
+            <span class="kpi-card__value">{{ stats().declinedPeople }}</span>
+            <span class="kpi-card__pct">{{ stats().declinedPercent }}%</span>
+          </div>
+          <p class="kpi-card__meta">
+            <strong>{{ stats().declinedInvites }}</strong> {{ stats().declinedInvites === 1 ? 'invite' : 'invites' }}
+            · <strong>{{ stats().declinedCompanions }}</strong> {{ stats().declinedCompanions === 1 ? 'companion' : 'companions' }}
+          </p>
+        }
       </button>
 
       <button
@@ -209,14 +229,19 @@
             </svg>
           </span>
         </div>
-        <div class="kpi-card__value-row">
-          <span class="kpi-card__value">{{ stats().awaitingPeople }}</span>
-          <span class="kpi-card__pct">{{ stats().awaitingPercent }}%</span>
-        </div>
-        <p class="kpi-card__meta">
-          <strong>{{ stats().awaitingInvites }}</strong> {{ stats().awaitingInvites === 1 ? 'invite' : 'invites' }}
-          · <strong>{{ stats().awaitingCompanions }}</strong> {{ stats().awaitingCompanions === 1 ? 'companion' : 'companions' }}
-        </p>
+        @if (initialLoading()) {
+          <span class="skeleton skeleton--kpi-num" aria-hidden="true"></span>
+          <span class="skeleton skeleton--kpi-meta" aria-hidden="true"></span>
+        } @else {
+          <div class="kpi-card__value-row">
+            <span class="kpi-card__value">{{ stats().awaitingPeople }}</span>
+            <span class="kpi-card__pct">{{ stats().awaitingPercent }}%</span>
+          </div>
+          <p class="kpi-card__meta">
+            <strong>{{ stats().awaitingInvites }}</strong> {{ stats().awaitingInvites === 1 ? 'invite' : 'invites' }}
+            · <strong>{{ stats().awaitingCompanions }}</strong> {{ stats().awaitingCompanions === 1 ? 'companion' : 'companions' }}
+          </p>
+        }
       </button>
     </section>
 
@@ -224,16 +249,29 @@
     <section class="progress-card" aria-label="Response progress">
       <div class="progress-card__head">
         <span class="progress-card__title">RSVP Completion</span>
-        <span class="progress-card__stats">
-          <strong>{{ stats().responsePercent }}%</strong> responded
-          <span class="progress-card__sep">·</span>
-          {{ stats().respondedPeople }} of {{ stats().totalPeople }} total guests ({{ stats().respondedInvites }}/{{ stats().totalInvites }} invites)
-        </span>
+        @if (initialLoading()) {
+          <span class="progress-card__stats progress-card__stats--loading">
+            <span class="spinner spinner--sm" aria-hidden="true"></span>
+            Loading guest records…
+          </span>
+        } @else {
+          <span class="progress-card__stats">
+            <strong>{{ stats().responsePercent }}%</strong> responded
+            <span class="progress-card__sep">·</span>
+            {{ stats().respondedPeople }} of {{ stats().totalPeople }} total guests ({{ stats().respondedInvites }}/{{ stats().totalInvites }} invites)
+          </span>
+        }
       </div>
-      <div class="progress-bar" role="img" [attr.aria-label]="stats().responsePercent + '% of guests have responded'">
-        <span class="progress-bar__seg progress-bar__seg--yes" [style.width.%]="stats().acceptedPercent"></span>
-        <span class="progress-bar__seg progress-bar__seg--no" [style.width.%]="stats().declinedPercent"></span>
-        <span class="progress-bar__seg progress-bar__seg--wait" [style.width.%]="stats().awaitingPercent"></span>
+      <div
+        class="progress-bar"
+        [class.progress-bar--loading]="initialLoading()"
+        role="img"
+        [attr.aria-label]="initialLoading() ? 'Loading guest response progress' : stats().responsePercent + '% of guests have responded'">
+        @if (!initialLoading()) {
+          <span class="progress-bar__seg progress-bar__seg--yes" [style.width.%]="stats().acceptedPercent"></span>
+          <span class="progress-bar__seg progress-bar__seg--no" [style.width.%]="stats().declinedPercent"></span>
+          <span class="progress-bar__seg progress-bar__seg--wait" [style.width.%]="stats().awaitingPercent"></span>
+        }
       </div>
     </section>
 
@@ -336,7 +374,18 @@
         </div>
       </div>
 
-      <div class="table-shell">
+      <div class="table-shell" [class.is-refreshing]="refreshing()" [attr.aria-busy]="busy()">
+        @if (busy()) {
+          <div class="table-loader-bar" aria-hidden="true"></div>
+        }
+        @if (refreshing()) {
+          <div class="table-sync-overlay" role="status" aria-live="polite">
+            <div class="table-sync-pill">
+              <span class="spinner spinner--sm" aria-hidden="true"></span>
+              <span>Updating records…</span>
+            </div>
+          </div>
+        }
         <table class="data-table">
           <thead>
             <tr>
@@ -425,7 +474,38 @@
           </thead>
 
           <tbody>
-            @for (g of visibleGuests(); track g.id) {
+            @if (initialLoading()) {
+              <tr class="table-loading-banner">
+                <td colspan="9">
+                  <div class="table-loading-status" role="status" aria-live="polite">
+                    <span class="spinner spinner--sm" aria-hidden="true"></span>
+                    <span>Loading guest records…</span>
+                  </div>
+                </td>
+              </tr>
+              @for (n of skeletonRows; track n) {
+                <tr class="skeleton-row" aria-hidden="true">
+                  <td>
+                    <div class="guest-cell">
+                      <span class="skeleton skeleton--avatar"></span>
+                      <div class="skeleton-stack">
+                        <span class="skeleton skeleton--name"></span>
+                        <span class="skeleton skeleton--sub"></span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="col-num"><span class="skeleton skeleton--pill-sm"></span></td>
+                  <td><span class="skeleton skeleton--chip"></span></td>
+                  <td><span class="skeleton skeleton--badge"></span></td>
+                  <td><span class="skeleton skeleton--text"></span></td>
+                  <td><span class="skeleton skeleton--date"></span></td>
+                  <td><span class="skeleton skeleton--date"></span></td>
+                  <td class="col-num"><span class="skeleton skeleton--pill-sm"></span></td>
+                  <td class="col-actions"><span class="skeleton skeleton--actions"></span></td>
+                </tr>
+              }
+            } @else {
+              @for (g of visibleGuests(); track g.id) {
               <tr>
                 <td data-label="Guest">
                   <div class="guest-cell">
@@ -583,20 +663,25 @@
                 </td>
               </tr>
             }
+            }
           </tbody>
         </table>
       </div>
 
       <footer class="workspace-card__foot">
-        <p class="foot-summary">
-          Showing <strong>{{ visibleSummary().invites }}</strong>
-          {{ visibleSummary().invites === 1 ? 'invite' : 'invites' }}
-          <span class="foot-sep">·</span>
-          <strong>{{ visibleSummary().people }}</strong> total
-          {{ visibleSummary().people === 1 ? 'guest' : 'guests' }}
-          ({{ visibleSummary().invites }} primary + {{ visibleSummary().companions }}
-          {{ visibleSummary().companions === 1 ? 'companion' : 'companions' }})
-        </p>
+        @if (initialLoading()) {
+          <p class="foot-summary">Loading guest totals…</p>
+        } @else {
+          <p class="foot-summary">
+            Showing <strong>{{ visibleSummary().invites }}</strong>
+            {{ visibleSummary().invites === 1 ? 'invite' : 'invites' }}
+            <span class="foot-sep">·</span>
+            <strong>{{ visibleSummary().people }}</strong> total
+            {{ visibleSummary().people === 1 ? 'guest' : 'guests' }}
+            ({{ visibleSummary().invites }} primary + {{ visibleSummary().companions }}
+            {{ visibleSummary().companions === 1 ? 'companion' : 'companions' }})
+          </p>
+        }
         <p class="foot-sort">Sorted by {{ sortLabel() }}</p>
       </footer>
     </section>
@@ -745,7 +830,12 @@
             Cancel
           </button>
           <button type="submit" class="btn btn--primary" [disabled]="modalSaving() || !formName().trim()">
-            {{ modalSaving() ? 'Saving…' : guestModalMode() === 'add' ? 'Add Guest' : 'Save Changes' }}
+            @if (modalSaving()) {
+              <span class="spinner spinner--light spinner--sm" aria-hidden="true"></span>
+              <span>Saving…</span>
+            } @else {
+              <span>{{ guestModalMode() === 'add' ? 'Add Guest' : 'Save Changes' }}</span>
+            }
           </button>
         </footer>
       </form>
@@ -861,10 +951,25 @@
 
       <div class="modal__body modal__body--scroll">
         @if (historyLoading()) {
-          <div class="history-loading">
+          <div class="history-loading" role="status" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
             <span>Loading update history…</span>
           </div>
+          <ol class="timeline" aria-hidden="true">
+            @for (n of historySkeletonItems; track n) {
+              <li class="timeline__item">
+                <span class="timeline__dot is-create"></span>
+                <div class="history-card">
+                  <div class="history-card__top">
+                    <span class="skeleton skeleton--badge"></span>
+                    <span class="skeleton skeleton--date"></span>
+                  </div>
+                  <span class="skeleton skeleton--text"></span>
+                  <span class="skeleton skeleton--chip"></span>
+                </div>
+              </li>
+            }
+          </ol>
         } @else if (historyError()) {
           <p class="banner banner--error" role="alert">{{ historyError() }}</p>
         } @else {
@@ -987,7 +1092,12 @@
           [class.btn--primary]="dialog.kind === 'clear'"
           (click)="runConfirm()"
           [disabled]="confirmBusy()">
-          {{ confirmBusy() ? 'Working…' : dialog.confirmLabel }}
+          @if (confirmBusy()) {
+            <span class="spinner spinner--light spinner--sm" aria-hidden="true"></span>
+            <span>Working…</span>
+          } @else {
+            <span>{{ dialog.confirmLabel }}</span>
+          }
         </button>
       </footer>
     </div>

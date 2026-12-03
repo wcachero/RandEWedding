@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import {
   AllHistoryResponse,
   GuestHistoryResponse,
@@ -268,5 +268,47 @@ describe('Admin component', () => {
     const modal = el.querySelector('.modal--history')!;
     expect(modal).toBeTruthy();
     expect(modal.querySelector('.update-count-badge')?.textContent?.trim()).toBe('3 updates');
+  });
+
+  it('shows skeleton loader while fetching initial records and sync overlay while refreshing', async () => {
+    const initial$ = new Subject<{ guests: GuestRecord[]; historySummary: { totalLogs: number; totalUpdates: number } }>();
+    const refresh$ = new Subject<{ guests: GuestRecord[]; historySummary: { totalLogs: number; totalUpdates: number } }>();
+    apiMock.listGuests
+      .mockReturnValueOnce(initial$.asObservable())
+      .mockReturnValueOnce(refresh$.asObservable());
+
+    const fixture = TestBed.createComponent(Admin);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    // Initial loading state: loader bar, skeleton rows, no premature empty state
+    expect(el.querySelector('.table-loader-bar')).toBeTruthy();
+    expect(el.querySelector('.table-loading-status')?.textContent).toContain('Loading guest records');
+    expect(el.querySelectorAll('.skeleton-row').length).toBeGreaterThan(0);
+    expect(el.textContent).not.toContain('Your guest list is empty');
+
+    // Emit initial records
+    initial$.next({ guests: SAMPLE_GUESTS, historySummary: { totalLogs: 4, totalUpdates: 3 } });
+    initial$.complete();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.table-loading-status')).toBeNull();
+    expect(el.querySelectorAll('.guest-cell__name').length).toBe(3);
+
+    // Trigger refresh -> sync overlay shown while existing rows stay mounted
+    const refreshBtn = el.querySelector<HTMLButtonElement>('.btn--icon-text')!;
+    refreshBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.table-sync-overlay')?.textContent).toContain('Updating records');
+    expect(el.querySelectorAll('.guest-cell__name').length).toBe(3);
+
+    refresh$.next({ guests: SAMPLE_GUESTS, historySummary: { totalLogs: 4, totalUpdates: 3 } });
+    refresh$.complete();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.table-sync-overlay')).toBeNull();
   });
 });

@@ -83,12 +83,124 @@
   border: 2px solid rgba(14, 74, 59, 0.18);
   border-top-color: var(--ad-emerald);
   animation: spin 0.75s linear infinite;
+  flex-shrink: 0;
+
+  &--sm {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+  }
+
+  &--light {
+    border-color: rgba(251, 250, 246, 0.3);
+    border-top-color: #fbfaf6;
+  }
 }
 
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.skeleton {
+  display: block;
+  border-radius: 7px;
+  background: linear-gradient(
+    90deg,
+    rgba(18, 49, 42, 0.06) 25%,
+    rgba(201, 162, 39, 0.14) 50%,
+    rgba(18, 49, 42, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+
+  &--kpi-num {
+    width: 4.5rem;
+    height: 2rem;
+    margin-top: 0.2rem;
+  }
+
+  &--kpi-meta {
+    width: 8.5rem;
+    height: 0.85rem;
+    margin-top: 0.2rem;
+  }
+
+  &--avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+
+  &--name {
+    width: 8.5rem;
+    height: 0.92rem;
+  }
+
+  &--sub {
+    width: 5.5rem;
+    height: 0.7rem;
+  }
+
+  &--pill-sm {
+    width: 2.5rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    margin: 0 auto;
+  }
+
+  &--chip {
+    width: 6.8rem;
+    height: 1.35rem;
+    border-radius: 999px;
+  }
+
+  &--badge {
+    width: 5.6rem;
+    height: 1.5rem;
+    border-radius: 999px;
+  }
+
+  &--text {
+    width: 10rem;
+    height: 0.85rem;
+  }
+
+  &--date {
+    width: 5.8rem;
+    height: 0.85rem;
+  }
+
+  &--actions {
+    width: 5.5rem;
+    height: 1.75rem;
+    margin-left: auto;
+  }
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 0.35rem;
 }
 
 /* ---------- Header ---------- */
@@ -578,6 +690,14 @@
   strong {
     color: var(--ad-emerald-deep);
   }
+
+  &--loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+    color: var(--ad-emerald);
+  }
 }
 
 .progress-card__sep {
@@ -586,12 +706,23 @@
 }
 
 .progress-bar {
+  position: relative;
   display: flex;
   height: 8px;
   border-radius: 999px;
   background: rgba(18, 49, 42, 0.08);
   overflow: hidden;
   gap: 2px;
+
+  &--loading::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 32%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--ad-emerald), var(--ad-gold), transparent);
+    animation: indeterminate 1.3s ease-in-out infinite;
+  }
 }
 
 .progress-bar__seg {
@@ -792,8 +923,78 @@
 
 /* ---------- Modern Sortable Data Table ---------- */
 .table-shell {
+  position: relative;
   width: 100%;
   overflow-x: auto;
+
+  &.is-refreshing .data-table tbody {
+    opacity: 0.55;
+    transition: opacity 0.16s ease;
+  }
+}
+
+.table-loader-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(14, 74, 59, 0.08);
+  z-index: 4;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    background: linear-gradient(90deg, transparent, var(--ad-emerald), var(--ad-gold), transparent);
+    animation: indeterminate 1.2s ease-in-out infinite;
+  }
+}
+
+.table-sync-overlay {
+  position: absolute;
+  inset: 2.8rem 0 0 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 1.5rem;
+  background: rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(1.5px);
+  pointer-events: none;
+}
+
+.table-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--ad-border-gold);
+  box-shadow: var(--ad-shadow-md);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ad-emerald-deep);
+}
+
+.table-loading-banner td {
+  padding: 0.85rem 1rem !important;
+  background: #faf9f4;
+  border-bottom: 1px solid var(--ad-border);
+}
+
+.table-loading-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ad-emerald);
+}
+
+.skeleton-row:hover {
+  background: transparent !important;
 }
 
 .data-table {
@@ -2001,6 +2202,22 @@
         display: none;
       }
     }
+  }
+
+  .data-table tbody tr.table-loading-banner td,
+  .data-table tbody tr.skeleton-row td {
+    &::before {
+      display: none;
+    }
+  }
+
+  .data-table tbody tr.table-loading-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .skeleton--pill-sm,
+  .skeleton--actions {
+    margin: 0;
   }
 
   .col-num,
