@@ -18,6 +18,17 @@
       @if (username()) {
         <button
           type="button"
+          class="btn btn--ghost"
+          (click)="openPostsModal()"
+          title="Manage featured official hashtag posts">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />
+          </svg>
+          <span>Hashtag Posts</span>
+        </button>
+
+        <button
+          type="button"
           class="btn btn--ghost btn--history"
           (click)="openAllHistory()"
           title="View complete update history">
@@ -1137,6 +1148,142 @@
             <span>{{ dialog.confirmLabel }}</span>
           }
         </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- Hashtag Posts Manager Modal -->
+@if (postsModalOpen()) {
+  <div class="modal-backdrop" (click)="closePostsModal()" role="presentation">
+    <div
+      class="modal modal--history"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manage official hashtag posts"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <p class="modal__kicker">Official Hashtag Wall</p>
+          <div class="history-head__title-row">
+            <h2 class="modal__title">#EDWARDmazingDayWithROWIE Posts</h2>
+            <span class="update-count-badge">
+              {{ hashtagPosts().length }} {{ hashtagPosts().length === 1 ? 'post' : 'posts' }}
+            </span>
+          </div>
+        </div>
+        <button type="button" class="modal__close" (click)="closePostsModal()" aria-label="Close modal">×</button>
+      </header>
+
+      <div class="modal__body modal__body--scroll">
+        <form class="post-form" (submit)="addHashtagPost($event)">
+          <label class="field">
+            <span class="field__label">Facebook / Instagram / TikTok Post, Reel, or Video URL (or FB iframe code)</span>
+            <input
+              class="field__input"
+              type="text"
+              name="postUrlInput"
+              placeholder="https://www.facebook.com/reel/... or paste Facebook embed <iframe>"
+              [ngModel]="postUrlInput()"
+              (ngModelChange)="postUrlInput.set($event)"
+              required />
+          </label>
+
+          <div class="field-split">
+            <label class="field">
+              <span class="field__label">Photographer / Guest Name (Optional)</span>
+              <input
+                class="field__input"
+                type="text"
+                name="postAuthorInput"
+                placeholder="e.g. Official Photographer"
+                [ngModel]="postAuthorInput()"
+                (ngModelChange)="postAuthorInput.set($event)" />
+            </label>
+            <label class="field">
+              <span class="field__label">Hashtag</span>
+              <input
+                class="field__input"
+                type="text"
+                name="postHashtagInput"
+                [ngModel]="postHashtagInput()"
+                (ngModelChange)="postHashtagInput.set($event)" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Short Caption (Optional)</span>
+            <input
+              class="field__input"
+              type="text"
+              name="postCaptionInput"
+              placeholder="e.g. Same-day edit preview or ceremony highlights"
+              [ngModel]="postCaptionInput()"
+              (ngModelChange)="postCaptionInput.set($event)" />
+          </label>
+
+          @if (postsError()) {
+            <p class="banner banner--error" role="alert">{{ postsError() }}</p>
+          }
+
+          <div class="post-form__actions">
+            <button type="submit" class="btn btn--primary" [disabled]="postsSaving() || !postUrlInput().trim()">
+              @if (postsSaving()) {
+                <span class="spinner spinner--light spinner--sm" aria-hidden="true"></span>
+                <span>Adding…</span>
+              } @else {
+                <span>Add Post to Invitation</span>
+              }
+            </button>
+          </div>
+        </form>
+
+        @if (postsLoading()) {
+          <div class="history-loading" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Loading hashtag posts…</span>
+          </div>
+        } @else if (hashtagPosts().length > 0) {
+          <ul class="post-admin-list">
+            @for (post of hashtagPosts(); track post.id) {
+              <li class="post-admin-item">
+                <div class="post-admin-item__info">
+                  <div class="history-card__badges">
+                    <span class="action-badge is-rsvp">{{ post.platform }} · {{ post.postType }}</span>
+                    @if (post.authorName) {
+                      <strong>{{ post.authorName }}</strong>
+                    }
+                    <span class="actor-badge">{{ post.hashtag }}</span>
+                  </div>
+                  @if (post.caption) {
+                    <p class="post-admin-item__caption">{{ post.caption }}</p>
+                  }
+                  <a class="post-admin-item__url" [href]="post.postUrl" target="_blank" rel="noopener noreferrer">
+                    {{ post.postUrl }}
+                  </a>
+                </div>
+                <button
+                  type="button"
+                  class="row-btn row-btn--danger"
+                  (click)="removeHashtagPost(post)"
+                  [disabled]="deletingPostId() === post.id">
+                  {{ deletingPostId() === post.id ? 'Removing…' : 'Remove' }}
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="history-empty">
+            <p class="history-empty__title">No curated hashtag posts yet</p>
+            <p class="history-empty__sub">
+              Paste any public Facebook post, photo, reel, video, or social link tagged with #EDWARDmazingDayWithROWIE above to display it live on the wedding invitation.
+            </p>
+          </div>
+        }
+      </div>
+
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--primary" (click)="closePostsModal()">Done</button>
       </footer>
     </div>
   </div>

@@ -60,3 +60,17 @@ export type GuestUpdateHistoryRow = {
   summary: string;
   date_added: string;
 };
+
+export type HashtagPostPlatform = 'facebook' | 'instagram' | 'tiktok' | 'other';
+export type HashtagPostType = 'post' | 'video' | 'reel';
+
+export type HashtagPostRow = {
+  id: number;
+  platform: HashtagPostPlatform;
+  post_url: string;
+  post_type: HashtagPostType;
+  author_name: string | null;
+  caption: string | null;
+  hashtag: string;
+  date_added: string;
+};

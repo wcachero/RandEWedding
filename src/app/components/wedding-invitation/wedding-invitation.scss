@@ -968,10 +968,53 @@
     animation: rings-float 5s ease-in-out infinite;
   }
 
+  &__status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    margin: 0.45rem auto 0.35rem;
+    padding: 0.32rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid rgba(184, 148, 58, 0.72);
+    background: rgba(251, 250, 246, 0.75);
+    font-family: var(--font-ui);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #0e3d32;
+
+    &--live {
+      background: #0e3d32;
+      border-color: #c9a227;
+      color: #f3e6c4;
+      box-shadow: 0 6px 18px rgba(14, 61, 50, 0.16);
+    }
+  }
+
+  &__status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e8c45a;
+    box-shadow: 0 0 0 3px rgba(232, 196, 90, 0.28);
+    animation: status-pulse 2s ease-in-out infinite;
+  }
+
   .script-accent {
     margin-bottom: 0.15rem;
     color: #0e3d32;
     font-size: clamp(2.2rem, 1.55rem + 2.4vw, 3.05rem);
+  }
+
+  &__sub {
+    margin: 0.75rem auto 0;
+    max-width: 26rem;
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: clamp(1.02rem, 0.94rem + 0.35vw, 1.18rem);
+    color: #2f4d44;
   }
 
   &__line {
@@ -983,6 +1026,10 @@
     margin: 0.85rem auto 0;
     padding: 0.95rem 0 0.8rem;
     border-block: 1px solid rgba(184, 148, 58, 0.72);
+
+    &--compact {
+      width: min(100%, 22rem);
+    }
 
     li {
       position: relative;
@@ -1043,12 +1090,27 @@
     color: #0e3d32;
   }
 
+  &__phase-title {
+    margin: 0.45rem 0 0;
+    font-family: var(--font-ui);
+    font-size: clamp(0.86rem, 0.78rem + 0.35vw, 1rem);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #0e3d32;
+  }
+
   &__after {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.55rem;
-    margin-top: 0.85rem;
+    gap: 0.6rem;
+    margin-top: 0.35rem;
+
+    .countdown__sub {
+      margin-top: 0;
+      margin-bottom: 0.35rem;
+    }
   }
 
   &__after-photo {
@@ -3688,6 +3750,10 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
 }
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.82); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lightbox,
@@ -3696,6 +3762,7 @@
   .hero__photo,
   .gallery__skeleton,
   .countdown__rings,
+  .countdown__status-dot,
   .countdown__num--tick { animation: none; }
   .gallery__tile img,
   .btn,

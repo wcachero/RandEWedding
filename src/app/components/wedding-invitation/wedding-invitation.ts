@@ -15,18 +15,16 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import QRCode from 'qrcode';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { GALLERY_FOCUS, WEDDING, WeddingEvent } from '../../data/wedding';
+import {
+  WeddingCountdown,
+  computeWeddingCountdown,
+  isRsvpDeadlinePassed,
+} from '../../data/countdown';
 import { readGuestInvite } from '../../data/invite-guest';
 import { Reveal } from '../../directives/reveal';
 import { Parallax } from '../../directives/parallax';
+import { HashtagFeed } from '../hashtag-feed/hashtag-feed';
 import { GuestSearchHit, RsvpApi } from '../../services/rsvp-api';
-
-interface Countdown {
-  days: number;
-  hours: number;
-  minutes: number;
-  seconds: number;
-  passed: boolean;
-}
 
 interface EventView extends WeddingEvent {
   readonly mapEmbed: SafeResourceUrl;
@@ -41,7 +39,7 @@ interface EventView extends WeddingEvent {
 @Component({
   selector: 'app-wedding-invitation',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Reveal, Parallax],
+  imports: [Reveal, Parallax, HashtagFeed],
   templateUrl: './wedding-invitation.html',
   styleUrl: './wedding-invitation.scss',
 })
@@ -84,20 +82,13 @@ export class WeddingInvitation {
   /** Current time, ticked every second to drive the countdown. */
   private readonly now = signal(Date.now());
 
-  protected readonly countdown = computed<Countdown>(() => {
-    const diff = new Date(this.wedding.dateIso).getTime() - this.now();
-    if (diff <= 0) {
-      return { days: 0, hours: 0, minutes: 0, seconds: 0, passed: true };
-    }
-    const s = Math.floor(diff / 1000);
-    return {
-      days: Math.floor(s / 86400),
-      hours: Math.floor((s % 86400) / 3600),
-      minutes: Math.floor((s % 3600) / 60),
-      seconds: s % 60,
-      passed: false,
-    };
-  });
+  protected readonly countdown = computed<WeddingCountdown>(() =>
+    computeWeddingCountdown(this.now(), this.wedding.dateIso),
+  );
+
+  protected readonly rsvpDeadlinePassed = computed(() =>
+    isRsvpDeadlinePassed(this.now(), this.wedding.rsvp.deadlineIso),
+  );
 
   /** Mobile nav (hamburger) open state. */
   protected readonly menuOpen = signal(false);
@@ -805,14 +796,14 @@ export class WeddingInvitation {
     }
   }
 
-  /** Open the deadline notice once at the invite end — skipped if the guest already RSVP'd. */
+  /** Open the deadline notice once at the invite end — skipped if due date passed or guest already RSVP'd. */
   private setupRsvpDeadlineNotice(inviteGuestName = ''): void {
-    if (this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
+    if (this.rsvpDeadlinePassed() || this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
       return;
     }
 
     const startObserving = (): void => {
-      if (this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
+      if (this.rsvpDeadlinePassed() || this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
         return;
       }
       const end = this.host.nativeElement.querySelector('.invite__end') as HTMLElement | null;
@@ -826,7 +817,7 @@ export class WeddingInvitation {
           if (!entries.some((e) => e.isIntersecting)) {
             return;
           }
-          if (this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
+          if (this.rsvpDeadlinePassed() || this.hasCompletedRsvp() || this.hasSeenRsvpNotice()) {
             this.rsvpNoticeObserver?.disconnect();
             this.rsvpNoticeObserver = null;
             return;

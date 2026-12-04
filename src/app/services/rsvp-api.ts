@@ -85,6 +85,20 @@ export interface AllHistoryResponse {
   history: HistoryRecord[];
 }
 
+export type HashtagPostPlatform = 'facebook' | 'instagram' | 'tiktok' | 'other';
+export type HashtagPostType = 'post' | 'video' | 'reel';
+
+export interface HashtagPostRecord {
+  id: number;
+  platform: HashtagPostPlatform;
+  postUrl: string;
+  postType: HashtagPostType;
+  authorName: string | null;
+  caption: string | null;
+  hashtag: string;
+  dateAdded: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RsvpApi {
   private readonly http = inject(HttpClient);
@@ -178,6 +192,33 @@ export class RsvpApi {
     if (options?.limit) params = params.set('limit', String(options.limit));
     return this.http.get<AllHistoryResponse>('/api/admin/history', {
       params,
+      withCredentials: true,
+    });
+  }
+
+  listHashtagPosts(): Observable<{ posts: HashtagPostRecord[] }> {
+    return this.http.get<{ posts: HashtagPostRecord[] }>('/api/hashtag-posts');
+  }
+
+  listAdminHashtagPosts(): Observable<{ posts: HashtagPostRecord[] }> {
+    return this.http.get<{ posts: HashtagPostRecord[] }>('/api/admin/hashtag-posts', {
+      withCredentials: true,
+    });
+  }
+
+  createHashtagPost(payload: {
+    postUrl: string;
+    authorName?: string;
+    caption?: string;
+    hashtag?: string;
+  }): Observable<{ post: HashtagPostRecord }> {
+    return this.http.post<{ post: HashtagPostRecord }>('/api/admin/hashtag-posts', payload, {
+      withCredentials: true,
+    });
+  }
+
+  deleteHashtagPost(id: number): Observable<{ ok: boolean }> {
+    return this.http.delete<{ ok: boolean }>(`/api/admin/hashtag-posts/${id}`, {
       withCredentials: true,
     });
   }

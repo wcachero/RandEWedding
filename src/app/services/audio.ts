@@ -38,6 +38,7 @@ export class AudioService {
 
   pause(): void {
     this.audio?.pause();
+    this.playing.set(false);
   }
 
   async toggle(): Promise<void> {

@@ -76,6 +76,19 @@ export async function ensureSchema(env: Env): Promise<void> {
       env.DB.prepare(
         `CREATE INDEX IF NOT EXISTS idx_guest_update_history_date ON guest_update_history(date_added DESC)`,
       ),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS hashtag_post (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          platform TEXT NOT NULL DEFAULT 'facebook',
+          post_url TEXT NOT NULL,
+          post_type TEXT NOT NULL DEFAULT 'post',
+          author_name TEXT,
+          caption TEXT,
+          hashtag TEXT NOT NULL DEFAULT '#EDWARDmazingDayWithROWIE',
+          date_added TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_hashtag_post_date ON hashtag_post(date_added DESC)`),
     ]);
     schemaReady = true;
   })().catch((err) => {

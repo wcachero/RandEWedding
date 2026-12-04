@@ -2217,6 +2217,61 @@
   flex-shrink: 0;
 }
 
+.post-form {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--ad-surface-tint);
+  border: 1px solid var(--ad-border);
+}
+
+.post-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.post-admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.post-admin-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.82rem 0.95rem;
+  border-radius: 11px;
+  border: 1px solid var(--ad-border);
+  background: #fcfcfb;
+}
+
+.post-admin-item__info {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.post-admin-item__caption {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ad-ink);
+}
+
+.post-admin-item__url {
+  font-size: 0.76rem;
+  color: var(--ad-emerald);
+  word-break: break-all;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---------- Responsive Mobile Table Cards ---------- */
 @media (max-width: 900px) {
   .admin {

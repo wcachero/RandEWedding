@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   GuestRecord,
+  HashtagPostRecord,
   HistoryAction,
   HistoryRecord,
   HistorySummary,
@@ -106,6 +107,18 @@ export class Admin implements OnInit {
   // Confirm modal state (clear RSVP / delete guest)
   protected readonly confirmDialog = signal<ConfirmDialogState | null>(null);
   protected readonly confirmBusy = signal(false);
+
+  // Hashtag posts manager modal state
+  protected readonly postsModalOpen = signal(false);
+  protected readonly postsLoading = signal(false);
+  protected readonly postsSaving = signal(false);
+  protected readonly postsError = signal('');
+  protected readonly hashtagPosts = signal<HashtagPostRecord[]>([]);
+  protected readonly postUrlInput = signal('');
+  protected readonly postAuthorInput = signal('');
+  protected readonly postCaptionInput = signal('');
+  protected readonly postHashtagInput = signal('#EDWARDmazingDayWithROWIE');
+  protected readonly deletingPostId = signal<number | null>(null);
 
   protected readonly formPartySize = computed(
     () => 1 + Math.max(0, Math.min(20, Math.floor(Number(this.formCompanionsAllowed()) || 0))),
@@ -292,6 +305,10 @@ export class Admin implements OnInit {
     }
     if (this.historyModalOpen()) {
       this.closeHistoryModal();
+      return;
+    }
+    if (this.postsModalOpen() && !this.postsSaving()) {
+      this.closePostsModal();
     }
   }
 
@@ -686,6 +703,81 @@ export class Admin implements OnInit {
   protected closeHistoryModal(): void {
     this.historyModalOpen.set(false);
     this.historyError.set('');
+  }
+
+  protected openPostsModal(): void {
+    this.postsModalOpen.set(true);
+    this.postsError.set('');
+    this.loadHashtagPosts();
+  }
+
+  protected closePostsModal(): void {
+    if (this.postsSaving()) return;
+    this.postsModalOpen.set(false);
+    this.postsError.set('');
+  }
+
+  protected loadHashtagPosts(): void {
+    this.postsLoading.set(true);
+    this.postsError.set('');
+    this.api.listAdminHashtagPosts().subscribe({
+      next: (res) => {
+        this.hashtagPosts.set(res.posts || []);
+        this.postsLoading.set(false);
+      },
+      error: (err) => {
+        this.postsLoading.set(false);
+        this.postsError.set(err?.error?.error || 'Failed to load hashtag posts');
+      },
+    });
+  }
+
+  protected addHashtagPost(event: Event): void {
+    event.preventDefault();
+    const postUrl = this.postUrlInput().trim();
+    if (!postUrl) {
+      this.postsError.set('Please paste a Facebook, Instagram, or TikTok post/reel URL.');
+      return;
+    }
+    this.postsSaving.set(true);
+    this.postsError.set('');
+    this.api
+      .createHashtagPost({
+        postUrl,
+        authorName: this.postAuthorInput().trim() || undefined,
+        caption: this.postCaptionInput().trim() || undefined,
+        hashtag: this.postHashtagInput().trim() || '#EDWARDmazingDayWithROWIE',
+      })
+      .subscribe({
+        next: (res) => {
+          this.postsSaving.set(false);
+          this.hashtagPosts.update((list) => [res.post, ...list]);
+          this.postUrlInput.set('');
+          this.postAuthorInput.set('');
+          this.postCaptionInput.set('');
+          this.flash('Post added to the invitation hashtag wall');
+        },
+        error: (err) => {
+          this.postsSaving.set(false);
+          this.postsError.set(err?.error?.error || 'Could not add post');
+        },
+      });
+  }
+
+  protected removeHashtagPost(post: HashtagPostRecord): void {
+    this.deletingPostId.set(post.id);
+    this.postsError.set('');
+    this.api.deleteHashtagPost(post.id).subscribe({
+      next: () => {
+        this.deletingPostId.set(null);
+        this.hashtagPosts.update((list) => list.filter((p) => p.id !== post.id));
+        this.flash('Removed post from hashtag wall');
+      },
+      error: (err) => {
+        this.deletingPostId.set(null);
+        this.postsError.set(err?.error?.error || 'Could not delete post');
+      },
+    });
   }
 
   protected partySize(guest: GuestRecord): number {

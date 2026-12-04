@@ -94,8 +94,10 @@ export interface Wedding {
   };
   readonly rsvp: {
     readonly note: string;
-    /** Soft deadline shown on the invitation (e.g. November 15, 2026). */
+    /** Soft deadline shown on the invitation (e.g. November 30, 2026). */
     readonly deadline: string;
+    /** Explicit ISO cutoff (end of deadline day in PHT) used to suppress past-due RSVP notifications. */
+    readonly deadlineIso: string;
     readonly contacts: readonly {
       readonly name: string;
       readonly label: string;
@@ -264,6 +266,7 @@ export const WEDDING: Wedding = {
   rsvp: {
     note: 'Every seat is reserved with love and intention. Kindly confirm your attendance below.',
     deadline: 'November 30, 2026',
+    deadlineIso: '2026-11-30T23:59:59+08:00',
     contacts: [
       { name: 'Rowie', label: 'Messenger', url: 'https://m.me/rowelyn.cachero' },
       { name: 'Edward', label: 'Messenger', url: 'https://m.me/edward.pandino' },

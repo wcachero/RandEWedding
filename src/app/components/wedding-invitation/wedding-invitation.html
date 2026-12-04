@@ -133,43 +133,65 @@
   <!-- Countdown -->
   <section class="section countdown">
     <div class="container">
+      @let cd = countdown();
       <img class="countdown__rings" src="images/wedding-rings.png" alt="" appReveal />
-      <p class="script-accent" appReveal>Until we say I do</p>
-      @if (countdown().passed) {
-        <div class="countdown__after" appReveal>
-          <img class="countdown__after-photo" [src]="wedding.saveTheDatePhoto" alt="" />
-          <p class="countdown__married">Happily married</p>
-          <p class="countdown__after-lead">Thank you for celebrating with us.</p>
-          <a class="btn" href="#moments">See our moments</a>
-          <p class="countdown__after-tag">{{ wedding.hashtags[0] }}</p>
-        </div>
-      } @else {
-        <ol class="countdown__line" appReveal>
+      <p class="countdown__status" [class.countdown__status--live]="cd.isLive" role="status" appReveal>
+        @if (cd.isLive) {
+          <span class="countdown__status-dot" aria-hidden="true"></span>
+        }
+        <span>{{ cd.statusBadge }}</span>
+      </p>
+      <p class="script-accent" appReveal>{{ cd.heading }}</p>
+      @if (cd.showTimer) {
+        <ol class="countdown__line" [class.countdown__line--compact]="!cd.showDays" appReveal>
+          @if (cd.showDays) {
+            <li>
+              @for (n of [cd.days]; track n) {
+                <span class="countdown__num countdown__num--tick">{{ pad(n) }}</span>
+              }
+              <span class="countdown__unit">{{ cd.days === 1 ? 'Day' : 'Days' }}</span>
+            </li>
+          }
           <li>
-            @for (n of [countdown().days]; track n) {
+            @for (n of [cd.hours]; track n) {
               <span class="countdown__num countdown__num--tick">{{ pad(n) }}</span>
             }
-            <span class="countdown__unit">Days</span>
+            <span class="countdown__unit">{{ cd.hours === 1 ? 'Hour' : 'Hours' }}</span>
           </li>
           <li>
-            @for (n of [countdown().hours]; track n) {
+            @for (n of [cd.minutes]; track n) {
               <span class="countdown__num countdown__num--tick">{{ pad(n) }}</span>
             }
-            <span class="countdown__unit">Hours</span>
+            <span class="countdown__unit">{{ cd.minutes === 1 ? 'Minute' : 'Minutes' }}</span>
           </li>
           <li>
-            @for (n of [countdown().minutes]; track n) {
+            @for (n of [cd.seconds]; track n) {
               <span class="countdown__num countdown__num--tick">{{ pad(n) }}</span>
             }
-            <span class="countdown__unit">Minutes</span>
-          </li>
-          <li>
-            @for (n of [countdown().seconds]; track n) {
-              <span class="countdown__num countdown__num--tick">{{ pad(n) }}</span>
-            }
-            <span class="countdown__unit">Seconds</span>
+            <span class="countdown__unit">{{ cd.seconds === 1 ? 'Second' : 'Seconds' }}</span>
           </li>
         </ol>
+        <p class="countdown__sub" appReveal>{{ cd.subtitle }}</p>
+      } @else {
+        <div class="countdown__after" appReveal>
+          <p class="countdown__sub">{{ cd.subtitle }}</p>
+          <img class="countdown__after-photo" [src]="wedding.saveTheDatePhoto" alt="" />
+          @if (cd.afterTitle) {
+            <p class="countdown__phase-title">{{ cd.afterTitle }}</p>
+          }
+          @if (cd.afterLead) {
+            <p class="countdown__after-lead">{{ cd.afterLead }}</p>
+          }
+          @if (cd.afterCtaLabel && cd.afterCtaSection) {
+            <a
+              class="btn"
+              [href]="'#' + cd.afterCtaSection"
+              (click)="goToSection(cd.afterCtaSection, $event)">
+              {{ cd.afterCtaLabel }}
+            </a>
+          }
+          <p class="countdown__after-tag">{{ wedding.hashtags[0] }}</p>
+        </div>
       }
     </div>
   </section>
@@ -559,10 +581,12 @@
       <p class="script-accent" appReveal>R S V P</p>
       <p class="rsvp__lead" [appReveal]="80">{{ wedding.rsvp.note }}</p>
       <p class="rsvp__adults" [appReveal]="90">{{ wedding.rsvp.adultsOnlyNote }}</p>
-      <p class="rsvp__deadline" [appReveal]="100">
-        <span class="rsvp__deadline-label">Kindly reply on or before</span>
-        <span class="rsvp__deadline-date">{{ wedding.rsvp.deadline }}</span>
-      </p>
+      @if (!rsvpDeadlinePassed()) {
+        <p class="rsvp__deadline" [appReveal]="100">
+          <span class="rsvp__deadline-label">Kindly reply on or before</span>
+          <span class="rsvp__deadline-date">{{ wedding.rsvp.deadline }}</span>
+        </p>
+      }
 
       <div class="rsvp__form" appReveal>
         <div class="rsvp__frame">
@@ -761,6 +785,9 @@
           {{ hashtagCopied() === wedding.hashtags[0] ? 'Copied' : 'Copy hashtag' }}
         </button>
       </div>
+
+      <app-hashtag-feed [hashtags]="wedding.hashtags" appReveal />
+
       <div class="share__grid" appReveal>
         <!-- QR column -->
         <button type="button" class="share__card" (click)="openQr()"
@@ -917,8 +944,8 @@
   </div>
 }
 
-<!-- RSVP deadline notice (shows once after scrolling to the bottom) -->
-@if (rsvpDeadlineOpen()) {
+<!-- RSVP deadline notice (shows once after scrolling to the bottom while before due date) -->
+@if (rsvpDeadlineOpen() && !rsvpDeadlinePassed()) {
   <div class="rsvp-notice" (click)="dismissRsvpDeadline()" role="dialog" aria-modal="true"
        aria-labelledby="rsvp-notice-title">
     <div class="rsvp-notice__card" (click)="$event.stopPropagation()">

@@ -20,7 +20,15 @@ import {
 } from './history';
 import { enforceRateLimit, rateLimitKind } from './rate-limit';
 import { ensureSchema } from './schema';
-import type { CompanionRow, Env, GuestRow, GuestUpdateHistoryRow } from './types';
+import type {
+  CompanionRow,
+  Env,
+  GuestRow,
+  GuestUpdateHistoryRow,
+  HashtagPostPlatform,
+  HashtagPostRow,
+  HashtagPostType,
+} from './types';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -571,6 +579,77 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     }
   }
 
+  // Public curated hashtag posts feed
+  if (method === 'GET' && path === '/api/hashtag-posts') {
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM hashtag_post ORDER BY date_added DESC, id DESC LIMIT 40`,
+    ).all<HashtagPostRow>();
+    return withCors(
+      request,
+      json({ posts: (results || []).map(serializeHashtagPost) }),
+    );
+  }
+
+  // Admin hashtag posts CRUD
+  if (path === '/api/admin/hashtag-posts') {
+    const admin = await requireAdmin(env, request);
+    if (admin instanceof Response) return withCors(request, admin);
+
+    if (method === 'GET') {
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM hashtag_post ORDER BY date_added DESC, id DESC LIMIT 100`,
+      ).all<HashtagPostRow>();
+      return withCors(
+        request,
+        json({ posts: (results || []).map(serializeHashtagPost) }),
+      );
+    }
+
+    if (method === 'POST') {
+      const body = await readJson<{
+        postUrl?: string;
+        authorName?: string;
+        caption?: string;
+        hashtag?: string;
+      }>(request);
+
+      const parsed = parseSocialPostInput(body?.postUrl || '');
+      if (!parsed) {
+        return withCors(
+          request,
+          json({ error: 'Please paste a valid https:// post, photo, reel, or video URL (or Facebook embed code).' }, 400),
+        );
+      }
+
+      const authorName = (body?.authorName || '').trim().slice(0, 120) || null;
+      const caption = (body?.caption || '').trim().slice(0, 400) || null;
+      const rawTag = (body?.hashtag || '#EDWARDmazingDayWithROWIE').trim().slice(0, 80);
+      const hashtag = rawTag ? (rawTag.startsWith('#') ? rawTag : `#${rawTag}`) : '#EDWARDmazingDayWithROWIE';
+      const ts = nowIso();
+
+      const result = await env.DB.prepare(
+        `INSERT INTO hashtag_post (platform, post_url, post_type, author_name, caption, hashtag, date_added)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+        .bind(parsed.platform, parsed.postUrl, parsed.postType, authorName, caption, hashtag, ts)
+        .run();
+
+      const id = Number(result.meta.last_row_id);
+      const row = await env.DB.prepare(`SELECT * FROM hashtag_post WHERE id = ?`).bind(id).first<HashtagPostRow>();
+      return withCors(request, json({ post: serializeHashtagPost(row!) }, 201));
+    }
+  }
+
+  if (method === 'DELETE' && /^\/api\/admin\/hashtag-posts\/\d+$/.test(path)) {
+    const admin = await requireAdmin(env, request);
+    if (admin instanceof Response) return withCors(request, admin);
+    const id = Number(path.split('/').pop());
+    const existing = await env.DB.prepare(`SELECT id FROM hashtag_post WHERE id = ?`).bind(id).first();
+    if (!existing) return withCors(request, json({ error: 'Post not found' }, 404));
+    await env.DB.prepare(`DELETE FROM hashtag_post WHERE id = ?`).bind(id).run();
+    return withCors(request, json({ ok: true }));
+  }
+
   // Respondents = guests who have date_responded
   if (method === 'GET' && path === '/api/admin/respondents') {
     const admin = await requireAdmin(env, request);
@@ -626,6 +705,98 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   return withCors(request, json({ error: 'Not found' }, 404));
+}
+
+function serializeHashtagPost(row: HashtagPostRow) {
+  return {
+    id: row.id,
+    platform: row.platform,
+    postUrl: row.post_url,
+    postType: row.post_type,
+    authorName: row.author_name,
+    caption: row.caption,
+    hashtag: row.hashtag,
+    dateAdded: row.date_added,
+  };
+}
+
+function parseSocialPostInput(
+  raw: string,
+): { platform: HashtagPostPlatform; postUrl: string; postType: HashtagPostType } | null {
+  let candidate = raw.trim();
+  if (!candidate) return null;
+
+  // Support pasting a full <iframe src="..."> embed snippet directly from Facebook.
+  const srcMatch = candidate.match(/src=["'](https:\/\/[^"']+)["']/i);
+  if (srcMatch?.[1]) {
+    candidate = srcMatch[1].replace(/&amp;/g, '&');
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(candidate);
+  } catch {
+    return null;
+  }
+
+  if (parsedUrl.protocol !== 'https:') return null;
+
+  const host = parsedUrl.hostname.toLowerCase();
+  let finalUrl = parsedUrl.toString();
+  let hintedType: HashtagPostType | null = null;
+
+  // Unwrap Facebook plugin URLs (plugins/video.php or plugins/post.php) to their canonical href.
+  if (host.includes('facebook.com') && parsedUrl.pathname.startsWith('/plugins/')) {
+    const hrefParam = parsedUrl.searchParams.get('href');
+    if (hrefParam) {
+      try {
+        const inner = new URL(hrefParam);
+        if (inner.protocol === 'https:') {
+          finalUrl = inner.toString();
+          parsedUrl = inner;
+          if (parsedUrl.pathname.includes('/reel/')) hintedType = 'reel';
+          else if (candidate.includes('/plugins/video.php')) hintedType = 'video';
+          else if (candidate.includes('/plugins/post.php')) hintedType = 'post';
+        }
+      } catch {
+        // keep original plugin URL if href wasn't a full URL
+      }
+    }
+  }
+
+  const finalHost = parsedUrl.hostname.toLowerCase();
+  const finalPath = parsedUrl.pathname.toLowerCase();
+
+  let platform: HashtagPostPlatform = 'other';
+  if (finalHost.includes('facebook.com') || finalHost === 'fb.watch' || finalHost.endsWith('.fb.watch')) {
+    platform = 'facebook';
+  } else if (finalHost.includes('instagram.com')) {
+    platform = 'instagram';
+  } else if (finalHost.includes('tiktok.com')) {
+    platform = 'tiktok';
+  }
+
+  let postType: HashtagPostType = hintedType || 'post';
+  if (!hintedType) {
+    if (finalPath.includes('/reel/') || finalPath.includes('/reels/')) {
+      postType = 'reel';
+    } else if (
+      finalHost === 'fb.watch' ||
+      finalPath.includes('/videos/') ||
+      finalPath.includes('/video/') ||
+      finalPath.includes('/watch')
+    ) {
+      postType = 'video';
+    } else {
+      postType = 'post';
+    }
+  }
+
+  return {
+    platform,
+    postUrl: finalUrl.slice(0, 1000),
+    postType,
+  };
 }
 
 function serializeGuest(guest: GuestRow, companions: CompanionRow[], updateCount = 0) {
