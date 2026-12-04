@@ -20,6 +20,7 @@ import {
 } from '../../services/rsvp-api';
 
 export type GuestView = 'all' | 'accepted' | 'declined' | 'awaiting';
+export type ViewMode = 'table' | 'grid';
 export type SortColumn =
   | 'name'
   | 'partySize'
@@ -72,9 +73,18 @@ export class Admin implements OnInit {
   protected readonly historySummary = signal<HistorySummary>({ totalLogs: 0, totalUpdates: 0 });
 
   protected readonly activeView = signal<GuestView>('all');
+  protected readonly viewMode = signal<ViewMode>('table');
   protected readonly guestQuery = signal('');
-  protected readonly sortColumn = signal<SortColumn>('name');
-  protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly sortColumn = signal<SortColumn>('dateUpdated');
+  protected readonly sortDirection = signal<SortDirection>('desc');
+
+  // Guest full-details modal state
+  protected readonly detailGuestId = signal<number | null>(null);
+  protected readonly detailGuest = computed<GuestRecord | null>(() => {
+    const id = this.detailGuestId();
+    if (id == null) return null;
+    return this.guests().find((g) => g.id === id) ?? null;
+  });
 
   // Add / Edit guest modal state
   protected readonly guestModalOpen = signal(false);
@@ -309,6 +319,10 @@ export class Admin implements OnInit {
     }
     if (this.postsModalOpen() && !this.postsSaving()) {
       this.closePostsModal();
+      return;
+    }
+    if (this.detailGuestId() !== null) {
+      this.closeDetailModal();
     }
   }
 
@@ -364,6 +378,29 @@ export class Admin implements OnInit {
 
   protected setView(view: GuestView): void {
     this.activeView.set(view);
+  }
+
+  protected selectKpiTile(view: GuestView): void {
+    this.activeView.set(view);
+    if (typeof document === 'undefined') return;
+    queueMicrotask(() => {
+      document.getElementById('admin-guest-workspace')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  }
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+  }
+
+  protected openDetailModal(guest: GuestRecord): void {
+    this.detailGuestId.set(guest.id);
+  }
+
+  protected closeDetailModal(): void {
+    this.detailGuestId.set(null);
   }
 
   protected toggleSort(column: SortColumn): void {
@@ -898,7 +935,8 @@ export class Admin implements OnInit {
         const ta = Date.parse(a.dateUpdated) || 0;
         const tb = Date.parse(b.dateUpdated) || 0;
         const diff = ta - tb;
-        return diff !== 0 ? diff * factor : byName();
+        if (diff !== 0) return diff * factor;
+        return (a.id - b.id) * factor;
       }
 
       case 'updateCount': {

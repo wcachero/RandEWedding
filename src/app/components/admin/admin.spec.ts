@@ -193,11 +193,17 @@ describe('Admin component', () => {
     const rowNames = () =>
       Array.from(el.querySelectorAll('.guest-cell__name')).map((n) => n.textContent?.trim());
 
-    // Default sort: name ascending
+    // Default sort: newest first (dateUpdated desc: Carlos Nov 12, Bea Nov 11, Alvin Nov 3)
+    expect(rowNames()).toEqual(['Carlos Mendoza', 'Bea Santos', 'Alvin Cruz']);
+
+    // Click "Name" header -> ascending A-Z
+    const sortButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.sort-btn'));
+    const nameBtn = sortButtons.find((b) => b.textContent?.includes('Name'))!;
+    nameBtn.click();
+    fixture.detectChanges();
     expect(rowNames()).toEqual(['Alvin Cruz', 'Bea Santos', 'Carlos Mendoza']);
 
     // Click "Total" header -> defaults to descending (Alvin 4, Carlos 3, Bea 2)
-    const sortButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.sort-btn'));
     const totalBtn = sortButtons.find((b) => b.textContent?.includes('Total'))!;
     totalBtn.click();
     fixture.detectChanges();
@@ -230,11 +236,11 @@ describe('Admin component', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // Carlos Mendoza is the 3rd row under default A-Z sort
+    // Carlos Mendoza is the 1st row under default newest-first sort
     const historyPills = Array.from(el.querySelectorAll<HTMLButtonElement>('.history-pill'));
-    expect(historyPills[2].textContent?.trim()).toBe('2');
+    expect(historyPills[0].textContent?.trim()).toBe('2');
 
-    historyPills[2].click();
+    historyPills[0].click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -320,8 +326,8 @@ describe('Admin component', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const rows = Array.from(el.querySelectorAll('tbody tr'));
-    // Row 2 (index 2) is Carlos Mendoza (accepted -> has Edit, Clear, Delete)
-    const carlosRow = rows[2];
+    // Row 0 is Carlos Mendoza under default newest-first sort (accepted -> has Edit, Clear, Delete)
+    const carlosRow = rows[0];
 
     // 1. Clicking Edit shows warning dialog first, then Proceed opens Edit modal
     const editBtn = Array.from(carlosRow.querySelectorAll<HTMLButtonElement>('.row-btn')).find((b) =>
@@ -370,5 +376,54 @@ describe('Admin component', () => {
     expect(delWarn).toBeTruthy();
     expect(delWarn.textContent).toContain('Warning: This cannot be undone');
     expect(apiMock.deleteGuest).not.toHaveBeenCalled();
+  });
+
+  it('auto-scrolls when clicking KPI tiles, switches between Table and Grid views, and opens full Guest Details modal', async () => {
+    const fixture = TestBed.createComponent(Admin);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const workspace = el.querySelector('#admin-guest-workspace') as HTMLElement;
+    const scrollSpy = vi.fn();
+    workspace.scrollIntoView = scrollSpy;
+    vi.spyOn(document, 'getElementById').mockImplementation((id) =>
+      id === 'admin-guest-workspace' ? workspace : null,
+    );
+
+    // Clicking "Accepting" KPI tile filters and auto-scrolls to guest workspace
+    const acceptingTile = el.querySelector<HTMLButtonElement>('.kpi-card--yes')!;
+    acceptingTile.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+
+    // Click "Details" button in Table view -> opens full Guest Details modal
+    const detailsBtn = el.querySelector<HTMLButtonElement>('.row-btn--detail')!;
+    detailsBtn.click();
+    fixture.detectChanges();
+
+    const detailModal = el.querySelector('.modal--detail')!;
+    expect(detailModal).toBeTruthy();
+    expect(detailModal.textContent).toContain('Carlos Mendoza');
+    expect(detailModal.textContent).toContain('Ana Mendoza');
+    expect(detailModal.textContent).toContain('Excited to celebrate!');
+    detailModal.querySelector<HTMLButtonElement>('.modal__close')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.modal--detail')).toBeNull();
+
+    // Switch to Grid view -> renders guest cards
+    const gridBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('.view-toggle__btn')).find((b) =>
+      b.textContent?.includes('Grid'),
+    )!;
+    gridBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('table.data-table')).toBeNull();
+    expect(el.querySelectorAll('.guest-card').length).toBe(1);
+    expect(el.querySelector('.guest-card')?.textContent).toContain('Carlos Mendoza');
   });
 });

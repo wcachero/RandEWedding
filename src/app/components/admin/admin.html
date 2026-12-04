@@ -142,7 +142,7 @@
         type="button"
         class="kpi-card kpi-card--total"
         [class.is-active]="activeView() === 'all'"
-        (click)="setView('all')">
+        (click)="selectKpiTile('all')">
         <div class="kpi-card__top">
           <span class="kpi-card__label">Total Guests</span>
           <span class="kpi-card__icon" aria-hidden="true">
@@ -172,7 +172,7 @@
         type="button"
         class="kpi-card kpi-card--yes"
         [class.is-active]="activeView() === 'accepted'"
-        (click)="setView('accepted')">
+        (click)="selectKpiTile('accepted')">
         <div class="kpi-card__top">
           <span class="kpi-card__label">Accepting</span>
           <span class="kpi-card__icon" aria-hidden="true">
@@ -201,7 +201,7 @@
         type="button"
         class="kpi-card kpi-card--no"
         [class.is-active]="activeView() === 'declined'"
-        (click)="setView('declined')">
+        (click)="selectKpiTile('declined')">
         <div class="kpi-card__top">
           <span class="kpi-card__label">Declining</span>
           <span class="kpi-card__icon" aria-hidden="true">
@@ -230,7 +230,7 @@
         type="button"
         class="kpi-card kpi-card--wait"
         [class.is-active]="activeView() === 'awaiting'"
-        (click)="setView('awaiting')">
+        (click)="selectKpiTile('awaiting')">
         <div class="kpi-card__top">
           <span class="kpi-card__label">Awaiting</span>
           <span class="kpi-card__icon" aria-hidden="true">
@@ -286,8 +286,8 @@
       </div>
     </section>
 
-    <!-- Main Modern Table Workspace -->
-    <section class="workspace-card">
+    <!-- Main Modern Table / Grid Workspace -->
+    <section class="workspace-card" id="admin-guest-workspace">
       <div class="workspace-card__bar">
         <nav class="segmented-tabs" aria-label="Filter guest views">
           <button
@@ -348,20 +348,50 @@
             }
           </label>
 
-          <label class="mobile-sort">
-            <span class="visually-hidden">Sort table</span>
+          <label class="sort-select" [class.sort-select--grid]="viewMode() === 'grid'">
+            <span class="visually-hidden">Sort guests</span>
             <select [ngModel]="mobileSortValue()" (ngModelChange)="onMobileSortChange($event)">
+              <option value="dateUpdated:desc">Sort: Newest First</option>
+              <option value="dateUpdated:asc">Sort: Oldest First</option>
+              <option value="dateResponded:desc">Sort: Recently Responded</option>
               <option value="name:asc">Sort: Name (A–Z)</option>
               <option value="name:desc">Sort: Name (Z–A)</option>
               <option value="partySize:desc">Sort: Total Guests (High–Low)</option>
               <option value="partySize:asc">Sort: Total Guests (Low–High)</option>
-              <option value="companionCount:desc">Sort: Companions (High–Low)</option>
               <option value="status:asc">Sort: Status</option>
-              <option value="dateResponded:desc">Sort: Responded (Newest)</option>
-              <option value="dateUpdated:desc">Sort: Updated (Newest)</option>
               <option value="updateCount:desc">Sort: Most Updates</option>
             </select>
           </label>
+
+          <div class="view-toggle" role="group" aria-label="Switch layout view">
+            <button
+              type="button"
+              class="view-toggle__btn"
+              [class.is-active]="viewMode() === 'table'"
+              [attr.aria-pressed]="viewMode() === 'table'"
+              (click)="setViewMode('table')"
+              title="Table view">
+              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <span>Table</span>
+            </button>
+            <button
+              type="button"
+              class="view-toggle__btn"
+              [class.is-active]="viewMode() === 'grid'"
+              [attr.aria-pressed]="viewMode() === 'grid'"
+              (click)="setViewMode('grid')"
+              title="Grid view">
+              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+              </svg>
+              <span>Grid</span>
+            </button>
+          </div>
 
           <button
             type="button"
@@ -397,286 +427,379 @@
             </div>
           </div>
         }
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th [attr.aria-sort]="ariaSort('name')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'name'"
-                  (click)="toggleSort('name')">
-                  <span>Guest</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'name' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th class="col-num" [attr.aria-sort]="ariaSort('partySize')">
-                <button
-                  type="button"
-                  class="sort-btn sort-btn--center"
-                  [class.is-sorted]="sortColumn() === 'partySize'"
-                  (click)="toggleSort('partySize')">
-                  <span>Total</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'partySize' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th [attr.aria-sort]="ariaSort('companionCount')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'companionCount'"
-                  (click)="toggleSort('companionCount')">
-                  <span>Companions</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'companionCount' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th [attr.aria-sort]="ariaSort('status')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'status'"
-                  (click)="toggleSort('status')">
-                  <span>Status</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'status' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th [attr.aria-sort]="ariaSort('message')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'message'"
-                  (click)="toggleSort('message')">
-                  <span>Message</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'message' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th [attr.aria-sort]="ariaSort('dateResponded')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'dateResponded'"
-                  (click)="toggleSort('dateResponded')">
-                  <span>Responded</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'dateResponded' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th [attr.aria-sort]="ariaSort('dateUpdated')">
-                <button
-                  type="button"
-                  class="sort-btn"
-                  [class.is-sorted]="sortColumn() === 'dateUpdated'"
-                  (click)="toggleSort('dateUpdated')">
-                  <span>Last Updated</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'dateUpdated' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th class="col-num" [attr.aria-sort]="ariaSort('updateCount')">
-                <button
-                  type="button"
-                  class="sort-btn sort-btn--center"
-                  [class.is-sorted]="sortColumn() === 'updateCount'"
-                  (click)="toggleSort('updateCount')">
-                  <span>Updates</span>
-                  <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'updateCount' ? sortDirection() : ''" aria-hidden="true"></span>
-                </button>
-              </th>
-              <th class="col-actions">Actions</th>
-            </tr>
-          </thead>
 
-          <tbody>
-            @if (initialLoading()) {
-              <tr class="table-loading-banner">
-                <td colspan="9">
-                  <div class="table-loading-status" role="status" aria-live="polite">
-                    <span class="spinner spinner--sm" aria-hidden="true"></span>
-                    <span>Loading guest records…</span>
-                  </div>
-                </td>
-              </tr>
-              @for (n of skeletonRows; track n) {
-                <tr class="skeleton-row" aria-hidden="true">
-                  <td>
-                    <div class="guest-cell">
-                      <span class="skeleton skeleton--avatar"></span>
-                      <div class="skeleton-stack">
-                        <span class="skeleton skeleton--name"></span>
-                        <span class="skeleton skeleton--sub"></span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="col-num"><span class="skeleton skeleton--pill-sm"></span></td>
-                  <td><span class="skeleton skeleton--chip"></span></td>
-                  <td><span class="skeleton skeleton--badge"></span></td>
-                  <td><span class="skeleton skeleton--text"></span></td>
-                  <td><span class="skeleton skeleton--date"></span></td>
-                  <td><span class="skeleton skeleton--date"></span></td>
-                  <td class="col-num"><span class="skeleton skeleton--pill-sm"></span></td>
-                  <td class="col-actions"><span class="skeleton skeleton--actions"></span></td>
-                </tr>
-              }
-            } @else {
-              @for (g of visibleGuests(); track g.id) {
+        @if (viewMode() === 'table') {
+          <table class="data-table data-table--compact">
+            <thead>
               <tr>
-                <td data-label="Guest">
-                  <div class="guest-cell">
-                    <span class="avatar" [class]="statusClass(g)" aria-hidden="true">{{ initials(g.name) }}</span>
-                    <div class="guest-cell__info">
-                      <span class="guest-cell__name">{{ g.name }}</span>
-                      <span class="guest-cell__sub">Added {{ g.dateAdded | date: 'MMM d, y' }}</span>
-                    </div>
-                  </div>
-                </td>
-
-                <td class="col-num" data-label="Total Guests">
-                  <div class="party-pill" [title]="'1 primary guest + ' + g.companionCount + ' companion(s)'">
-                    <span class="party-pill__num">{{ partySize(g) }}</span>
-                    @if (g.companionCount > 0) {
-                      <span class="party-pill__break">1+{{ g.companionCount }}</span>
-                    }
-                  </div>
-                </td>
-
-                <td data-label="Companions">
-                  @if (g.companionCount === 0) {
-                    <span class="muted-tag">Guest only</span>
-                  } @else {
-                    <div class="companion-cell">
-                      <span class="companion-allowance">
-                        +{{ g.companionCount }} {{ g.companionCount === 1 ? 'companion' : 'companions' }}
-                      </span>
-                      @if (namedCompanions(g).length) {
-                        <div class="companion-chips">
-                          @for (name of namedCompanions(g); track $index) {
-                            <span class="companion-chip">{{ name }}</span>
-                          }
-                          @if (g.dateResponded && unnamedCompanionCount(g) > 0) {
-                            <span class="companion-chip companion-chip--muted">
-                              +{{ unnamedCompanionCount(g) }} unnamed
-                            </span>
-                          }
-                        </div>
-                      } @else if (g.dateResponded) {
-                        <span class="companion-hint">None named</span>
-                      }
-                    </div>
-                  }
-                </td>
-
-                <td data-label="Status">
-                  <span class="status-pill" [class]="statusClass(g)">
-                    <span class="status-pill__dot" aria-hidden="true"></span>
-                    {{ statusLabel(g) }}
-                  </span>
-                </td>
-
-                <td data-label="Message">
-                  @if (g.message) {
-                    <p class="message-cell" [title]="g.message">{{ g.message }}</p>
-                  } @else {
-                    <span class="muted-dash">—</span>
-                  }
-                </td>
-
-                <td data-label="Responded">
-                  @if (g.dateResponded) {
-                    <div class="date-cell">
-                      <span class="date-cell__day">{{ g.dateResponded | date: 'MMM d, y' }}</span>
-                      <span class="date-cell__time">{{ g.dateResponded | date: 'h:mm a' }}</span>
-                    </div>
-                  } @else {
-                    <span class="muted-dash">Not yet</span>
-                  }
-                </td>
-
-                <td data-label="Last Updated">
-                  <div class="date-cell">
-                    <span class="date-cell__day">{{ g.dateUpdated | date: 'MMM d, y' }}</span>
-                    <span class="date-cell__time">{{ g.dateUpdated | date: 'h:mm a' }}</span>
-                  </div>
-                </td>
-
-                <td class="col-num" data-label="Updates">
+                <th [attr.aria-sort]="ariaSort('name')">
                   <button
                     type="button"
-                    class="history-pill"
-                    [class.has-updates]="(g.updateCount ?? 0) > 0"
-                    (click)="openGuestHistory(g)"
-                    [title]="'View update history for ' + g.name">
-                    <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5" />
-                      <circle cx="12" cy="12" r="9" />
-                    </svg>
-                    <span>{{ g.updateCount ?? 0 }}</span>
+                    class="sort-btn"
+                    [class.is-sorted]="sortColumn() === 'name'"
+                    (click)="toggleSort('name')">
+                    <span>Name</span>
+                    <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'name' ? sortDirection() : ''" aria-hidden="true"></span>
                   </button>
-                </td>
+                </th>
+                <th class="col-num col-hide-xs" [attr.aria-sort]="ariaSort('partySize')">
+                  <button
+                    type="button"
+                    class="sort-btn sort-btn--center"
+                    [class.is-sorted]="sortColumn() === 'partySize'"
+                    (click)="toggleSort('partySize')">
+                    <span>Total</span>
+                    <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'partySize' ? sortDirection() : ''" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th [attr.aria-sort]="ariaSort('status')">
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    [class.is-sorted]="sortColumn() === 'status'"
+                    (click)="toggleSort('status')">
+                    <span>Status</span>
+                    <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'status' ? sortDirection() : ''" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th class="col-hide-sm" [attr.aria-sort]="ariaSort('dateUpdated')">
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    [class.is-sorted]="sortColumn() === 'dateUpdated'"
+                    (click)="toggleSort('dateUpdated')">
+                    <span>Updated</span>
+                    <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'dateUpdated' ? sortDirection() : ''" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th class="col-num col-hide-sm" [attr.aria-sort]="ariaSort('updateCount')">
+                  <button
+                    type="button"
+                    class="sort-btn sort-btn--center"
+                    [class.is-sorted]="sortColumn() === 'updateCount'"
+                    (click)="toggleSort('updateCount')">
+                    <span>Updates</span>
+                    <span class="sort-arrows" [attr.data-dir]="sortColumn() === 'updateCount' ? sortDirection() : ''" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th class="col-actions">Details</th>
+              </tr>
+            </thead>
 
-                <td class="col-actions" data-label="Actions">
-                  <div class="row-actions">
-                    <button
-                      type="button"
-                      class="row-btn"
-                      (click)="requestEditGuest(g)"
-                      [disabled]="busy()"
-                      title="Edit guest details">
-                      <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                      </svg>
-                      <span>Edit</span>
-                    </button>
+            <tbody>
+              @if (initialLoading()) {
+                <tr class="table-loading-banner">
+                  <td colspan="6">
+                    <div class="table-loading-status" role="status" aria-live="polite">
+                      <span class="spinner spinner--sm" aria-hidden="true"></span>
+                      <span>Loading guest records…</span>
+                    </div>
+                  </td>
+                </tr>
+                @for (n of skeletonRows; track n) {
+                  <tr class="skeleton-row" aria-hidden="true">
+                    <td>
+                      <div class="guest-cell">
+                        <span class="skeleton skeleton--avatar"></span>
+                        <div class="skeleton-stack">
+                          <span class="skeleton skeleton--name"></span>
+                          <span class="skeleton skeleton--sub"></span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="col-num col-hide-xs"><span class="skeleton skeleton--pill-sm"></span></td>
+                    <td><span class="skeleton skeleton--badge"></span></td>
+                    <td class="col-hide-sm"><span class="skeleton skeleton--date"></span></td>
+                    <td class="col-num col-hide-sm"><span class="skeleton skeleton--pill-sm"></span></td>
+                    <td class="col-actions"><span class="skeleton skeleton--actions"></span></td>
+                  </tr>
+                }
+              } @else {
+                @for (g of visibleGuests(); track g.id) {
+                  <tr class="table-row--clickable" (click)="openDetailModal(g)">
+                    <td>
+                      <div class="guest-cell">
+                        <span class="avatar" [class]="statusClass(g)" aria-hidden="true">{{ initials(g.name) }}</span>
+                        <div class="guest-cell__info">
+                          <button
+                            type="button"
+                            class="guest-name-btn"
+                            (click)="$event.stopPropagation(); openDetailModal(g)">
+                            <span class="guest-cell__name">{{ g.name }}</span>
+                          </button>
+                          <span class="guest-cell__sub">
+                            {{ partySize(g) }} {{ partySize(g) === 1 ? 'guest' : 'guests' }}
+                            @if (g.companionCount > 0) {
+                              (1+{{ g.companionCount }})
+                            }
+                            · {{ g.dateUpdated | date: 'MMM d, h:mm a' }}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
 
-                    @if (g.dateResponded || g.joyfullyAccept !== null) {
+                    <td class="col-num col-hide-xs">
+                      <div class="party-pill" [title]="'1 primary guest + ' + g.companionCount + ' companion(s)'">
+                        <span class="party-pill__num">{{ partySize(g) }}</span>
+                        @if (g.companionCount > 0) {
+                          <span class="party-pill__break">1+{{ g.companionCount }}</span>
+                        }
+                      </div>
+                    </td>
+
+                    <td>
+                      <span class="status-pill" [class]="statusClass(g)">
+                        <span class="status-pill__dot" aria-hidden="true"></span>
+                        {{ statusLabel(g) }}
+                      </span>
+                    </td>
+
+                    <td class="col-hide-sm">
+                      <div class="date-cell">
+                        <span class="date-cell__day">{{ g.dateUpdated | date: 'MMM d, y' }}</span>
+                        <span class="date-cell__time">{{ g.dateUpdated | date: 'h:mm a' }}</span>
+                      </div>
+                    </td>
+
+                    <td class="col-num col-hide-sm">
                       <button
                         type="button"
-                        class="row-btn row-btn--warn"
-                        (click)="requestClearResponse(g)"
-                        [disabled]="busy()"
-                        title="Clear RSVP back to Awaiting">
-                        Clear
+                        class="history-pill"
+                        [class.has-updates]="(g.updateCount ?? 0) > 0"
+                        (click)="$event.stopPropagation(); openGuestHistory(g)"
+                        [title]="'View update history for ' + g.name">
+                        <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5" />
+                          <circle cx="12" cy="12" r="9" />
+                        </svg>
+                        <span>{{ g.updateCount ?? 0 }}</span>
                       </button>
-                    }
+                    </td>
 
-                    <button
-                      type="button"
-                      class="row-btn row-btn--danger"
-                      (click)="requestDeleteGuest(g)"
-                      [disabled]="busy()"
-                      aria-label="Delete guest"
-                      title="Delete guest">
-                      <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-                      </svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="9" class="table-empty">
-                  <div class="empty-state">
-                    @if (guests().length === 0) {
-                      <p class="empty-state__title">Your guest list is empty</p>
-                      <p class="empty-state__sub">Add guests so they can search their name and RSVP on the wedding invitation.</p>
-                      <button type="button" class="btn btn--primary" (click)="openAddModal()">Add your first guest</button>
-                    } @else {
-                      <p class="empty-state__title">No guests match this view</p>
-                      <p class="empty-state__sub">Try clearing your search or switching to another status tab.</p>
-                      @if (guestQuery() || activeView() !== 'all') {
+                    <td class="col-actions">
+                      <div class="row-actions" (click)="$event.stopPropagation()">
                         <button
                           type="button"
-                          class="btn btn--ghost"
-                          (click)="guestQuery.set(''); setView('all')">
-                          Reset filters
+                          class="row-btn row-btn--detail"
+                          (click)="openDetailModal(g)"
+                          title="View full guest details">
+                          <span>Details</span>
                         </button>
-                      }
-                    }
+                        <button
+                          type="button"
+                          class="row-btn col-hide-md"
+                          (click)="requestEditGuest(g)"
+                          [disabled]="busy()"
+                          title="Edit guest details">
+                          <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                          </svg>
+                          <span>Edit</span>
+                        </button>
+                        @if (g.dateResponded || g.joyfullyAccept !== null) {
+                          <button
+                            type="button"
+                            class="row-btn row-btn--warn col-hide-md"
+                            (click)="requestClearResponse(g)"
+                            [disabled]="busy()"
+                            title="Clear RSVP back to Awaiting">
+                            Clear
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="row-btn row-btn--danger col-hide-md"
+                          (click)="requestDeleteGuest(g)"
+                          [disabled]="busy()"
+                          aria-label="Delete guest"
+                          title="Delete guest">
+                          <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                          </svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="table-empty">
+                      <div class="empty-state">
+                        @if (guests().length === 0) {
+                          <p class="empty-state__title">Your guest list is empty</p>
+                          <p class="empty-state__sub">Add guests so they can search their name and RSVP on the wedding invitation.</p>
+                          <button type="button" class="btn btn--primary" (click)="openAddModal()">Add your first guest</button>
+                        } @else {
+                          <p class="empty-state__title">No guests match this view</p>
+                          <p class="empty-state__sub">Try clearing your search or switching to another status tab.</p>
+                          @if (guestQuery() || activeView() !== 'all') {
+                            <button
+                              type="button"
+                              class="btn btn--ghost"
+                              (click)="guestQuery.set(''); setView('all')">
+                              Reset filters
+                            </button>
+                          }
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        } @else {
+          <!-- Grid View -->
+          <div class="grid-shell">
+            @if (initialLoading()) {
+              <div class="table-loading-status grid-loading-status" role="status" aria-live="polite">
+                <span class="spinner spinner--sm" aria-hidden="true"></span>
+                <span>Loading guest records…</span>
+              </div>
+              <div class="guest-grid" aria-hidden="true">
+                @for (n of skeletonRows; track n) {
+                  <div class="guest-card guest-card--skeleton">
+                    <div class="guest-card__top">
+                      <div class="guest-cell">
+                        <span class="skeleton skeleton--avatar"></span>
+                        <div class="skeleton-stack">
+                          <span class="skeleton skeleton--name"></span>
+                          <span class="skeleton skeleton--sub"></span>
+                        </div>
+                      </div>
+                      <span class="skeleton skeleton--badge"></span>
+                    </div>
+                    <span class="skeleton skeleton--text"></span>
+                    <span class="skeleton skeleton--chip"></span>
                   </div>
-                </td>
-              </tr>
+                }
+              </div>
+            } @else if (visibleGuests().length > 0) {
+              <div class="guest-grid">
+                @for (g of visibleGuests(); track g.id) {
+                  <article class="guest-card" (click)="openDetailModal(g)">
+                    <header class="guest-card__top">
+                      <div class="guest-cell">
+                        <span class="avatar" [class]="statusClass(g)" aria-hidden="true">{{ initials(g.name) }}</span>
+                        <div class="guest-cell__info">
+                          <span class="guest-cell__name">{{ g.name }}</span>
+                          <span class="guest-cell__sub">Updated {{ g.dateUpdated | date: 'MMM d, h:mm a' }}</span>
+                        </div>
+                      </div>
+                      <span class="status-pill" [class]="statusClass(g)">
+                        <span class="status-pill__dot" aria-hidden="true"></span>
+                        {{ statusLabel(g) }}
+                      </span>
+                    </header>
+
+                    <div class="guest-card__stats">
+                      <div class="guest-card__stat">
+                        <span class="guest-card__stat-label">Total Guests</span>
+                        <strong>
+                          {{ partySize(g) }}
+                          @if (g.companionCount > 0) {
+                            <span class="guest-card__break">(1+{{ g.companionCount }})</span>
+                          }
+                        </strong>
+                      </div>
+                      <div class="guest-card__stat">
+                        <span class="guest-card__stat-label">Responded</span>
+                        <strong>{{ g.dateResponded ? (g.dateResponded | date: 'MMM d, h:mm a') : 'Not yet' }}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        class="history-pill"
+                        [class.has-updates]="(g.updateCount ?? 0) > 0"
+                        (click)="$event.stopPropagation(); openGuestHistory(g)"
+                        [title]="'View update history for ' + g.name">
+                        <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5" />
+                          <circle cx="12" cy="12" r="9" />
+                        </svg>
+                        <span>{{ g.updateCount ?? 0 }}</span>
+                      </button>
+                    </div>
+
+                    @if (g.companionCount > 0) {
+                      <div class="guest-card__companions">
+                        @if (namedCompanions(g).length) {
+                          <div class="companion-chips">
+                            @for (name of namedCompanions(g); track $index) {
+                              <span class="companion-chip">{{ name }}</span>
+                            }
+                            @if (g.dateResponded && unnamedCompanionCount(g) > 0) {
+                              <span class="companion-chip companion-chip--muted">+{{ unnamedCompanionCount(g) }} unnamed</span>
+                            }
+                          </div>
+                        } @else {
+                          <span class="companion-hint">
+                            +{{ g.companionCount }} {{ g.companionCount === 1 ? 'companion' : 'companions' }} allowed
+                          </span>
+                        }
+                      </div>
+                    }
+
+                    @if (g.message) {
+                      <p class="guest-card__message">{{ g.message }}</p>
+                    }
+
+                    <footer class="guest-card__foot" (click)="$event.stopPropagation()">
+                      <button type="button" class="row-btn row-btn--detail" (click)="openDetailModal(g)">
+                        Details
+                      </button>
+                      <div class="row-actions">
+                        <button
+                          type="button"
+                          class="row-btn"
+                          (click)="requestEditGuest(g)"
+                          [disabled]="busy()">
+                          Edit
+                        </button>
+                        @if (g.dateResponded || g.joyfullyAccept !== null) {
+                          <button
+                            type="button"
+                            class="row-btn row-btn--warn"
+                            (click)="requestClearResponse(g)"
+                            [disabled]="busy()">
+                            Clear
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="row-btn row-btn--danger"
+                          (click)="requestDeleteGuest(g)"
+                          [disabled]="busy()"
+                          aria-label="Delete guest">
+                          <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                          </svg>
+                        </button>
+                      </div>
+                    </footer>
+                  </article>
+                }
+              </div>
+            } @else {
+              <div class="empty-state grid-empty">
+                @if (guests().length === 0) {
+                  <p class="empty-state__title">Your guest list is empty</p>
+                  <p class="empty-state__sub">Add guests so they can search their name and RSVP on the wedding invitation.</p>
+                  <button type="button" class="btn btn--primary" (click)="openAddModal()">Add your first guest</button>
+                } @else {
+                  <p class="empty-state__title">No guests match this view</p>
+                  <p class="empty-state__sub">Try clearing your search or switching to another status tab.</p>
+                  @if (guestQuery() || activeView() !== 'all') {
+                    <button
+                      type="button"
+                      class="btn btn--ghost"
+                      (click)="guestQuery.set(''); setView('all')">
+                      Reset filters
+                    </button>
+                  }
+                }
+              </div>
             }
-            }
-          </tbody>
-        </table>
+          </div>
+        }
       </div>
 
       <footer class="workspace-card__foot">
@@ -698,6 +821,149 @@
     </section>
   }
 </div>
+
+<!-- Guest Full Details Modal -->
+@if (detailGuest(); as dg) {
+  <div class="modal-backdrop" (click)="closeDetailModal()" role="presentation">
+    <div
+      class="modal modal--detail"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'Guest details for ' + dg.name"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div class="detail-head">
+          <span class="avatar avatar--lg" [class]="statusClass(dg)" aria-hidden="true">{{ initials(dg.name) }}</span>
+          <div>
+            <p class="modal__kicker">Guest Details</p>
+            <h2 class="modal__title">{{ dg.name }}</h2>
+            <div class="detail-head__badges">
+              <span class="status-pill status-pill--sm" [class]="statusClass(dg)">
+                <span class="status-pill__dot" aria-hidden="true"></span>
+                {{ statusLabel(dg) }}
+              </span>
+              <span class="detail-head__seats">
+                {{ partySize(dg) }} {{ partySize(dg) === 1 ? 'guest' : 'guests' }} total
+                @if (dg.companionCount > 0) {
+                  (1 primary + {{ dg.companionCount }} {{ dg.companionCount === 1 ? 'companion' : 'companions' }})
+                }
+              </span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="modal__close" (click)="closeDetailModal()" aria-label="Close guest details">×</button>
+      </header>
+
+      <div class="modal__body modal__body--scroll">
+        <div class="detail-metrics">
+          <div class="detail-metric">
+            <span class="detail-metric__label">Total Guests</span>
+            <strong class="detail-metric__val">{{ partySize(dg) }}</strong>
+            <span class="detail-metric__sub">
+              {{ dg.companionCount > 0 ? '1 + ' + dg.companionCount + ' allowed' : 'Guest only' }}
+            </span>
+          </div>
+          <div class="detail-metric">
+            <span class="detail-metric__label">RSVP Status</span>
+            <strong class="detail-metric__val">{{ statusLabel(dg) }}</strong>
+            <span class="detail-metric__sub">
+              {{ dg.dateResponded ? (dg.dateResponded | date: 'MMM d, h:mm a') : 'Awaiting reply' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="detail-metric detail-metric--btn"
+            (click)="closeDetailModal(); openGuestHistory(dg)">
+            <span class="detail-metric__label">Updates</span>
+            <strong class="detail-metric__val">{{ dg.updateCount ?? 0 }}</strong>
+            <span class="detail-metric__sub">View history →</span>
+          </button>
+        </div>
+
+        <div class="detail-section">
+          <h3 class="detail-section__title">Companions</h3>
+          @if (dg.companionCount === 0) {
+            <p class="detail-section__empty">Guest only (no companion slots).</p>
+          } @else if (namedCompanions(dg).length > 0) {
+            <div class="companion-chips">
+              @for (name of namedCompanions(dg); track $index) {
+                <span class="companion-chip">{{ name }}</span>
+              }
+              @if (dg.dateResponded && unnamedCompanionCount(dg) > 0) {
+                <span class="companion-chip companion-chip--muted">
+                  +{{ unnamedCompanionCount(dg) }} unnamed
+                </span>
+              }
+            </div>
+          } @else {
+            <p class="detail-section__empty">
+              Allowed {{ dg.companionCount }} {{ dg.companionCount === 1 ? 'companion' : 'companions' }} — none named yet.
+            </p>
+          }
+        </div>
+
+        <div class="detail-section">
+          <h3 class="detail-section__title">RSVP Message</h3>
+          @if (dg.message) {
+            <blockquote class="detail-quote">{{ dg.message }}</blockquote>
+          } @else {
+            <p class="detail-section__empty">No message left by this guest.</p>
+          }
+        </div>
+
+        <div class="detail-section">
+          <h3 class="detail-section__title">Timestamps</h3>
+          <dl class="detail-dates">
+            <div>
+              <dt>Date Responded</dt>
+              <dd>{{ dg.dateResponded ? (dg.dateResponded | date: 'MMM d, y · h:mm a') : 'Not yet responded' }}</dd>
+            </div>
+            <div>
+              <dt>Last Updated</dt>
+              <dd>{{ dg.dateUpdated | date: 'MMM d, y · h:mm a' }}</dd>
+            </div>
+            <div>
+              <dt>Date Added</dt>
+              <dd>{{ dg.dateAdded | date: 'MMM d, y · h:mm a' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <footer class="modal__foot">
+        <button
+          type="button"
+          class="btn btn--ghost modal__foot-left"
+          (click)="closeDetailModal(); openGuestHistory(dg)">
+          History ({{ dg.updateCount ?? 0 }})
+        </button>
+        <button
+          type="button"
+          class="btn btn--subtle"
+          (click)="closeDetailModal(); requestEditGuest(dg)"
+          [disabled]="busy()">
+          Edit
+        </button>
+        @if (dg.dateResponded || dg.joyfullyAccept !== null) {
+          <button
+            type="button"
+            class="btn btn--warn"
+            (click)="closeDetailModal(); requestClearResponse(dg)"
+            [disabled]="busy()">
+            Clear RSVP
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn--danger"
+          (click)="closeDetailModal(); requestDeleteGuest(dg)"
+          [disabled]="busy()">
+          Delete
+        </button>
+      </footer>
+    </div>
+  </div>
+}
 
 <!-- Add / Edit Guest Modal -->
 @if (guestModalOpen()) {
